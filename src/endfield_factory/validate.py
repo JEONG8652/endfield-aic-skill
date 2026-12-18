@@ -128,6 +128,18 @@ def rect_cells(r):
     return {(i, j) for i in range(x, x + w) for j in range(y, y + h)}
 
 
+UPKEEP_GROUP = "consume_input"   # 상시 소모(upkeep)를 받는 포트 묶음(IP 정의 이름). 예: 전환기의 식양 기체 6 PPM
+
+
+def upkeep_key(item: str) -> str:
+    """상시 소모 입력은 같은 품목의 일반 입력·출력과 따로 센다(전용 포트로만 받음)."""
+    return f"유지:{item}"
+
+
+def has_upkeep_port(m: dict) -> bool:
+    return any(p.get("group") == UPKEEP_GROUP for p in m["ports"])
+
+
 def place(uid, m, spec) -> Placed:
     rot = int(spec.get("rot", 0))
     x0, y0 = int(spec["x"]), int(spec["y"])
@@ -389,7 +401,8 @@ class Validator:
             for io in r["outputs"]:
                 net[io["item"]] = net.get(io["item"], 0) + io["qty"] * 60 / t * io.get("prob", 1.0)
             for u in (r.get("rules") or {}).get("upkeep", []) or []:
-                net[u["item"]] = net.get(u["item"], 0) - u["ppm"]
+                key = upkeep_key(u["item"]) if has_upkeep_port(p.m) else u["item"]
+                net[key] = net.get(key, 0) - u["ppm"]
         if p.m["id"] == BANK and p.spec.get("item"):
             net[p.spec["item"]] = -60 / BANK_BURN_S
         return {k: v for k, v in net.items() if abs(v) > 1e-9}
@@ -431,13 +444,35 @@ class Validator:
                     self.err("미연결 입력", f"{self._name(p)}의 입력 '{it}': 연결된 벨트/파이프가 없습니다", p.uid)
         self._propagate(lines)
 
+    def _absorbed(self, ln, cap):
+        """용량을 넘는 공급이 받는 설비의 소비로 다 흡수되는가(넘는 몫은 역압으로 멈춤).
+        받는 설비가 그 품목을 받는 줄들의 용량 합 안에서 다 쓸 수 있으면 True.
+        외부 공급 줄(지정한 공급량 자체가 용량을 넘음)과 외부 반출 줄은 False."""
+        dst = ln.get("dst")
+        if not isinstance(dst, tuple) or not isinstance(ln.get("src"), tuple):
+            return False
+        p = dst[0]
+        it = self._arrive_item(ln)
+        need = -self._net(p).get(it, 0.0)
+        if need <= 0:
+            return False
+        into = sum(cap[o["id"]] * self._conv_rate(o, it) for o in self.by_dst.get(p.uid, [])
+                   if self._arrive_item(o) == it)
+        return need <= into + 1e-6
+
     def _auto_out_ids(self):
         # 채굴기: 지역창고로 자동 이송(포트 없음)
         return {mid for mid, m in self.machines.items() if not m["ports"]}
 
     def _arrive_item(self, ln):
         conv = ln.get("converted")
-        return conv["to"] if conv and conv["rate"] > 0 else ln["item"]
+        it = conv["to"] if conv and conv["rate"] > 0 else ln["item"]
+        dst = ln.get("dst")
+        if isinstance(dst, tuple) and dst[0].ports[dst[1]].get("group") == UPKEEP_GROUP:
+            p = dst[0]
+            if any(u["item"] == it for r in p.recipes for u in (r.get("rules") or {}).get("upkeep", []) or []):
+                return upkeep_key(it)
+        return it
 
     def _propagate(self, lines):
         """흐름 계산(고정점 반복): 설비 가동률 = 입력 공급/수요의 최솟값(최대 1)."""
@@ -478,7 +513,12 @@ class Validator:
         for ln in lines:
             c = cap[ln["id"]]
             off = ln.get("offered", 0)
-            if off > c + 1e-6:
+            if off > c + 1e-6 and self._absorbed(ln, cap):
+                self.warn("벨트 포화" if ln["lane"] == "belt" else "파이프 포화",
+                          f"{ln['id']}({ln['item']}) 앞 설비가 최대 {fmt(off)} PPM까지 낼 수 있으나 "
+                          f"{'벨트' if ln['lane'] == 'belt' else '파이프'} {fmt(c)} PPM에 막힙니다. "
+                          f"받는 설비의 소비가 그보다 적어 앞 설비가 느려질 뿐 계획 처리량에는 영향이 없습니다", ln["id"])
+            elif off > c + 1e-6:
                 self.err("처리량 초과", f"{ln['id']}({ln['item']}) 공급 {fmt(off)} PPM > {'벨트' if ln['lane'] == 'belt' else '파이프'} {fmt(c)} PPM", ln["id"])
             rows.append({"id": ln["id"], "item": ln["item"], "lane": ln["lane"], "ppm": flow[ln["id"]], "cap": c,
                          "len": len(ln["path"]), "converted": ln.get("converted")})

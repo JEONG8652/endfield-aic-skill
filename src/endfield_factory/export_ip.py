@@ -92,6 +92,11 @@ def _domain(lane, item_id):
     return "gas" if (item_id or "").startswith("item_gas") else "liquid"
 
 
+# 레시피 채널 이름이 "default" 가 아닌 설비(IP 46b04917 의 EntityDefinition.recipeChannels 로 확인).
+# 반응기는 ch1~ch4(확장 ch1~ch8) 중 하나에 레시피를 넣는다. 그 밖의 해당 설비(정수 노드, 소각기 등)는 배치 범위 밖.
+RECIPE_CHANNEL = {"mix_pool_1": "ch1", "mix_pool_2": "ch1"}
+
+
 def to_blueprint(layout: dict, data_dir: Path | None = None, base: str | None = None,
                  name: str | None = None, force: bool = False,
                  fixtures: bool = False) -> tuple[dict, list[str]]:
@@ -126,7 +131,7 @@ def to_blueprint(layout: dict, data_dir: Path | None = None, base: str | None = 
         if rid:
             hit = ipmap["recipes"].get(rid)
             if hit:
-                config = {"channelRecipes": {"default": hit["ip_recipe"]}}
+                config = {"channelRecipes": {RECIPE_CHANNEL.get(def_id, "default"): hit["ip_recipe"]}}
                 if hit["ip_machine"] != def_id:
                     notes.append(f"{uid}: 레시피의 IP 설비는 {hit['ip_machine']}, 배치 설비는 {def_id}")
                 if hit.get("note"):
@@ -135,6 +140,16 @@ def to_blueprint(layout: dict, data_dir: Path | None = None, base: str | None = 
                 notes.append(f"{uid}: 레시피 '{rid}'에 대응하는 IP 레시피가 없어 레시피 없이 내보냄")
         if p.m["id"] in BRIDGES:
             bridge_cells |= p.cells
+        if fixtures and def_id.startswith("planter_") and p.recipes:
+            # 씨앗 순환(재배기 ↔ 씨앗추출기)은 처음 씨앗이 없으면 시작하지 않는다(게임에서도 손으로 넣어 줌).
+            # 시험용으로 재배기 입력 칸(storageSlotGroups[0] = item_input_buffer)에 씨앗 50개를 넣어 둔다.
+            seed = next((ipmap["items"].get(i["item"]) for i in p.recipes[0].get("inputs") or []
+                         if ipmap["items"].get(i["item"], "").startswith("item_") and
+                         not ipmap["items"].get(i["item"], "").startswith(("item_liquid", "item_gas"))), None)
+            if seed:
+                config = {**config, "storageSlotGroups[0].slots[0].initialItemType": seed,
+                          "storageSlotGroups[0].slots[0].initialCount": 50}
+                notes.append(f"{uid}: 시험용으로 씨앗 {seed} 50개를 미리 넣음(씨앗 순환 시동)")
         add(uid, def_id, p.x, p.y, p.rot, config)
 
     for li, ln in enumerate(v.lines, 1):   # 칸 id: line<줄 번호>-<칸 번호> (줄 번호는 layout 의 belts → pipes 순서)
@@ -142,6 +157,22 @@ def to_blueprint(layout: dict, data_dir: Path | None = None, base: str | None = 
             continue
         for k, ((x, y), tid, rot) in enumerate(line_tiles(ln, bridge_cells), 1):
             add(f"line{li}-{k}", tid, x, y, rot)
+
+    # 반응기 출력 포트는 내보낼 품목을 포트마다 정해 줘야 한다(IP acceptRule, 기본은 빈 규칙이라 아무것도 안 나감).
+    # portGroups 번호 = machines.json 의 포트 group 이 처음 나오는 순서(IP 정의 순서와 같음: item_output, item_input,
+    # fluid_output_a, fluid_output_b, fluid_input), ports 번호 = 같은 group 안에서의 순서.
+    for ln in v.lines:
+        src = ln.get("src")
+        if not (isinstance(src, tuple) and (src[0].m.get("derived_from") or src[0].m["id"]) in RECIPE_CHANNEL):
+            continue
+        p, k = src
+        port = p.m["ports"][k]
+        groups = list(dict.fromkeys(q.get("group") for q in p.m["ports"]))
+        pi = sum(1 for q in p.m["ports"][:k] if q.get("group") == port.get("group"))
+        item_id = ipmap["items"].get(ln.get("item") or "")
+        if item_id and port.get("group"):
+            entities[p.uid]["config"][f"portGroups[{groups.index(port['group'])}].ports[{pi}].acceptRule"] = {
+                "base": {"kind": "item", "itemId": item_id}, "exclude": []}
 
     if fixtures:
         for ln in v.lines:

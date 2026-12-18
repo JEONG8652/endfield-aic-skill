@@ -13,7 +13,7 @@ IP 커밋 `46b04917` 기준. IP의 "파일에서 청사진 가져오기"가 읽�
 | `slotLinks`, `regions` | 창고 연결, 영역 표시 | 빈 배열 |
 
 - `position`은 회전한 뒤 차지하는 사각형의 왼쪽 위, `rotation`은 시계 방향 0/90/180/270입니다. 우리 layout.json과 같은 규칙이라 그대로 옮깁니다.
-- 레시피는 `config.channelRecipes.default = <IP 레시피 id>`입니다(`data/ip_map.json`).
+- 레시피는 `config.channelRecipes.default = <IP 레시피 id>`입니다(`data/ip_map.json`). 반응기(`mix_pool_1/2`)는 채널 이름이 `ch1`…이라 `channelRecipes.ch1`에 넣고, 출력 포트마다 내보낼 품목을 `portGroups[g].ports[p].acceptRule`로 정합니다(정하지 않으면 아무것도 나가지 않음).
 - 벨트·파이프는 칸마다 1×1 엔티티입니다. 회전 0일 때:
   - 직선(`belt_straight_1x1`): 서쪽에서 들어와 동쪽으로 나감
   - 시계 방향 꺾임(`belt_turn_cw_1x1`): 동쪽 면으로 들어와(서쪽으로 진행) 북쪽으로 나감
@@ -34,7 +34,7 @@ IP 커밋 `46b04917` 기준. IP의 "파일에서 청사진 가져오기"가 읽�
 | X-3 | **내산성 양수기 II**가 IP에 없음 | 크기·포트가 같은 양수기(`water_pump_1`)로 내보내고 알림 |
 
 ## 시험용 공급원·소각기 (`--test-fixtures`)
-외부 공급 줄 시작 칸 앞에 IP 치트 설비 `cheat_infinite_solid/liquid/gas`(공급 품목 고정, 분당 공급량 = 줄의 `rate`)를 두고, 외부 반출 줄 끝 칸 뒤에는 같은 설비를 소각기로 둡니다. IP 시뮬레이션으로 흐름을 확인하는 용도이며, 게임용 배치에는 넣지 않습니다.
+외부 공급 줄 시작 칸 앞에 IP 치트 설비 `cheat_infinite_solid/liquid/gas`(공급 품목 고정, 분당 공급량 = 줄의 `rate`)를 두고, 외부 반출 줄 끝 칸 뒤에는 같은 설비를 소각기로 둡니다. IP 시뮬레이션으로 흐름을 확인하는 용도이며, 게임용 배치에는 넣지 않습니다. 재배기에는 씨앗 50개를 미리 넣어(`storageSlotGroups[0]`) 씨앗 순환이 시작되게 합니다.
 
 ## IP 왕복 검사 (`tools/ip_roundtrip.py`)
 layout → 청사진(시험용 설비 포함) → IP 시뮬레이션(240초, 뒤 절반 평균) → 우리 검증기와 비교합니다.
