@@ -107,7 +107,7 @@ PYTHONPATH=src python3 -m endfield_factory.cli --help
 | `guide` | 단계별 건설 안내서 HTML |
 | `render` | SVG 그림과 좌표표·검증 결과(Markdown) |
 
-- **점수:** `cost` = 사용 면적 + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥 + 100×목표 미달 PPM.
+- **점수:** `cost` = 사용 면적 + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥 + 50×부지 경계에 걸친 설비 + 100×목표 미달 PPM.
 - **형식과 규칙:** `layout.json` 형식은 `skill/endfield-factory/reference/layout.md`에, 코드로 옮긴 게임 규칙은 `skill/endfield-factory/reference/rules.md`에 있습니다.
 - **명령줄:** 같은 도구를 `efcli <도구>`로도 쓸 수 있습니다. 예: `python3 -m endfield_factory.cli validate layout.json`.
 
@@ -146,7 +146,7 @@ PYTHONPATH=src python3 -m endfield_factory.cli --help
 | `.claude-plugin/` | 플러그인·마켓플레이스 매니페스트 |
 | `skill/endfield-factory/` | 스킬 설명(`SKILL.md`)과 규칙·형식 참고 문서 |
 | `src/endfield_factory/` | 계산기, 검증기, 도우미, 안내서, MCP 서버 |
-| `data/` | 변환된 데이터 |
+| `data/` | 변환된 데이터와 거점(공장 부지) 크기 참고 값(`bases.json`, `docs/09_bases.md`) |
 | `source/` | 데이터 원본 문서 |
 | `tools/` | 변환·가져오기·대조 스크립트 |
 | `examples/` | 데모와 예시 |
@@ -161,3 +161,4 @@ PYTHONPATH=src python3 -m endfield_factory.cli --help
 
 - [IndustrialPlanner](https://github.com/hsyhhssyy/IndustrialPlanner) (MIT): 설비 크기·포트 데이터를 가져왔습니다.
 - [endfield-calc](https://github.com/jambochen/endfield-calc) (MIT): 비율 계산 결과를 대조했습니다.
+- [anak1st/endfield-aic](https://github.com/anak1st/endfield-aic): 거점 크기를 IndustrialPlanner 값과 대조했습니다(수치만 참고, 코드·문서는 가져오지 않음).

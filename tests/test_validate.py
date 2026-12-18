@@ -168,6 +168,100 @@ class TestRules(unittest.TestCase):
                           "recipe": "천화로:청정수+카본 조각>식양"} for k in range(17)]
         self.assertIn("대수 상한", codes(run(L)))
 
+class TestPurifierNode(unittest.TestCase):
+    """정수 노드: 무릉성 바깥 고정 시설(재희 님 확인 2026-12-18). 부지에 놓지 않고 암관 입구/출구 link 로 잇는다."""
+
+    def lay(self, rate=300):
+        return {"region": "무릉", "base": "무릉성",
+                "machines": [{"uid": "I", "id": "udpipe_loader_1", "x": 10, "y": 10, "link": "정수 노드"},
+                             {"uid": "O", "id": "udpipe_unloader_1", "x": 20, "y": 10, "link": "정수 노드"}],
+                "belts": [],
+                "pipes": [{"id": "in", "item": "오염수", "from": "external", "rate": rate, "path": [[8, 11], [9, 11]]},
+                          {"id": "out", "item": "양정 폐액", "to": "external", "path": [[23, 11], [24, 11]]}],
+                "poles": []}
+
+    def test_ok_and_flow(self):
+        res = run(self.lay(120))
+        self.assertTrue(res["ok"], res["errors"])
+        node = res["report"]["purifier_node"]
+        self.assertAlmostEqual(node["in_ppm"], 120)   # 파이프 한 줄 120 PPM
+        self.assertAlmostEqual(node["out_ppm"], 4)
+        self.assertNotIn("정수 노드 거점", [w["code"] for w in res["warnings"]])
+
+    def test_rules(self):
+        L = self.lay()
+        L["machines"].append({"uid": "N", "id": "water_purifier_node_1", "x": 0, "y": 30})
+        self.assertIn("정수 노드 배치", codes(run(L)))
+        L = self.lay()
+        L["pipes"][1]["item"] = "청정수"
+        self.assertIn("품목 불일치", codes(run(L)))
+        L = self.lay()
+        L["pipes"] = L["pipes"][:1]
+        self.assertIn("미연결 출력", codes(run(L)))
+        L = self.lay()
+        L["machines"] += [{"uid": f"I{k}", "id": "udpipe_loader_2", "x": 30, "y": 10 + 6 * k, "link": "정수 노드"} for k in range(2)]
+        self.assertIn("정수 노드 포트", codes(run(L)))
+        L = self.lay()
+        L["base"] = "수돈"
+        self.assertIn("정수 노드 거점", codes(run(L)))   # 무릉성 전용
+        # 재희 님 구성: 다중 암관 입구 1(포트 2) + 암관 입구 1 + 암관 출구 1 → 입력 3·출력 1 상한 안
+        L = self.lay()
+        L["machines"].append({"uid": "I2", "id": "udpipe_loader_2", "x": 10, "y": 20, "link": "정수 노드"})
+        self.assertNotIn("정수 노드 포트", codes(run(L)))
+        # 정수 노드 암관은 부지 안, 양수기·다른 암관은 테두리 가능
+        L = self.lay()
+        L["machines"][0]["y"] = -5
+        L["pipes"][0]["path"] = [[8, -4], [9, -4]]
+        self.assertIn("영역 밖", codes(run(L)))
+
+    def test_ring_machines(self):
+        base = {"region": "무릉", "base": "무릉성", "belts": [], "pipes": [], "poles": []}
+        for mid in ("gas_pump_1", "liquid_cleaner_1", "liquid_storager_1", "gas_storager_1",
+                    "log_splitter", "pipe_converger", "pipe_admission", "water_pump_1"):
+            L = dict(base, machines=[{"uid": "A", "id": mid, "x": 2, "y": -6}])
+            self.assertNotIn("영역 밖", codes(run(L)), mid)
+        L = dict(base, machines=[{"uid": "A", "id": "furnance_1", "x": 2, "y": -6}])
+        self.assertIn("영역 밖", codes(run(L)))
+        # 테두리 설비는 전력 범위를 보지 않음(소비 전력은 수지에 포함)
+        L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": -8}])
+        res = run(L)
+        self.assertNotIn("전력 미연결", codes(res))
+        self.assertEqual(res["report"]["power"]["ring_unchecked"], ["A"])
+        L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": 30}])
+        self.assertIn("전력 미연결", codes(run(L)))
+        # 부지 경계에 걸친 설비: 경고 + 감점, 전력은 엄격히 검사
+        L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": -1}])
+        res = run(L)
+        self.assertIn("부지 경계 걸침", {w["code"] for w in res["warnings"]})
+        self.assertIn("전력 미연결", codes(res))
+        self.assertEqual(res["report"]["score"]["parts"]["straddle"], 1)
+
+    def test_in_base_conduit_pair(self):
+        L = {"region": "무릉", "base": "무릉성",
+             "machines": [{"uid": "I", "id": "udpipe_loader_1", "x": 10, "y": -5, "link": "청정수1"},   # 테두리 OK
+                          {"uid": "O", "id": "udpipe_unloader_2", "x": 60, "y": 10, "link": "청정수1"}],
+             "belts": [],
+             "pipes": [{"id": "a", "item": "청정수", "from": "external", "rate": 100, "path": [[8, -4], [9, -4]]},
+                       {"id": "b", "item": "청정수", "to": "external", "path": [[63, 11], [64, 11]]},
+                       {"id": "c", "item": "청정수", "to": "external", "path": [[63, 13], [64, 13]]}],
+             "poles": []}
+        res = run(L)
+        self.assertTrue(res["ok"], res["errors"])
+        rows = {r["id"]: r["ppm"] for r in res["report"]["lines"]}
+        self.assertAlmostEqual(rows["b"], 50)
+        self.assertAlmostEqual(rows["c"], 50)
+        over = dict(L, pipes=[dict(L["pipes"][0], rate=120),
+                              {"id": "d", "item": "청정수", "from": "external", "rate": 60, "path": [[8, -2], [9, -2]]}] + L["pipes"][1:])
+        over["machines"] = [dict(L["machines"][0], id="udpipe_loader_2"), L["machines"][1]]
+        self.assertNotIn("암관 처리량", codes(run(over)))      # 입구 2·출구 2 → 240
+        over["machines"] = [dict(L["machines"][0], id="udpipe_loader_2"), dict(L["machines"][1], id="udpipe_unloader_1")]
+        over["pipes"] = over["pipes"][:3]
+        self.assertIn("암관 처리량", codes(run(over)))         # 출구 1포트 → 120 < 180
+        bad = dict(L, machines=L["machines"][:1])
+        self.assertIn("암관 짝 없음", codes(run(bad)))
+        nolink = dict(L, machines=[{**L["machines"][0], "link": None}, L["machines"][1]])
+        self.assertIn("암관 짝 없음", codes(run(nolink)))
+
 
 if __name__ == "__main__":
     unittest.main()

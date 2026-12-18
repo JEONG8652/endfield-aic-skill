@@ -34,16 +34,27 @@ def esc(s) -> str:
 
 def svg(v: V.Validator, res: dict, title: str = "") -> str:
     area = v.L.get("area", {})
-    W = area.get("w") or 1 + max([c[0] for p in v.placed.values() for c in p.cells] + [0])
-    H = area.get("h") or 1 + max([c[1] for p in v.placed.values() for c in p.cells] + [0])
+    base = getattr(v, "base", None)
+    W = area.get("w") or (base and base["size"]["w"]) or 1 + max([c[0] for p in v.placed.values() for c in p.cells] + [0])
+    H = area.get("h") or (base and base["size"]["h"]) or 1 + max([c[1] for p in v.placed.values() for c in p.cells] + [0])
+    ring = getattr(v, "ring", 0) or 0
+    if base:   # 테두리까지 그린다(부지 크기 기준)
+        BW, BH = base["size"]["w"], base["size"]["h"]
+    else:
+        BW, BH = W, H
     pad = 30
-    width = max(W * CELL + 2 * pad, 13 * (len(title) + 16))
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{H * CELL + 2 * pad + 20}" '
+    width = max((BW + 2 * ring) * CELL + 2 * pad, 13 * (len(title) + 16))
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{(BH + 2 * ring) * CELL + 2 * pad + 20}" '
            f'font-family="sans-serif" font-size="10">',
            f'<defs><clipPath id="area"><rect x="0" y="0" width="{W * CELL}" height="{H * CELL}"/></clipPath></defs>']
     status = "검증 통과" if res["ok"] else f"검증 실패(오류 {len(res['errors'])})"
     out.append(f'<text x="{pad}" y="16" font-size="13">{esc(title)} — {esc(status)}</text>')
-    out.append(f'<g transform="translate({pad},{pad + 4})">')
+    out.append(f'<g transform="translate({pad + ring * CELL},{pad + 4 + ring * CELL})">')
+    if ring:
+        out.append(f'<rect x="{-ring * CELL}" y="{-ring * CELL}" width="{(BW + 2 * ring) * CELL}" '
+                   f'height="{(BH + 2 * ring) * CELL}" fill="#eef3f8" stroke="#bbb" stroke-dasharray="4 3"/>')
+        if (BW, BH) != (W, H):
+            out.append(f'<rect x="0" y="0" width="{BW * CELL}" height="{BH * CELL}" fill="#f4f4f4" stroke="#bbb"/>')
     out.append(f'<rect x="0" y="0" width="{W * CELL}" height="{H * CELL}" fill="#fafafa" stroke="#999"/>')
     for x in range(W + 1):
         out.append(f'<line x1="{x * CELL}" y1="0" x2="{x * CELL}" y2="{H * CELL}" stroke="#eee"/>')

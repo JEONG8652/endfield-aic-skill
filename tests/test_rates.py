@@ -124,6 +124,18 @@ class TestSolve(unittest.TestCase):
         self.assertNotIn("휴대용 오리지늄 채굴기", machines)
         self.assertEqual(solve({"적동 부품": 10}, region="4번 협곡")["status"], "infeasible")
 
+class TestBases(unittest.TestCase):
+    def test_bases(self):
+        from endfield_factory.data import load_bases
+        bs = load_bases()
+        size = {b["id"]: (b["size"]["w"], b["size"]["h"], b["outer_ring"]) for b in bs}
+        self.assertEqual(size["valley4_protocol_core"], (70, 70, 5))
+        for k in ("valley4_refugee_shelter", "valley4_infra_outpost", "valley4_rebuilt_command"):
+            self.assertEqual(size[k], (40, 40, 5))
+        self.assertEqual(size["wuling_protocol_core"], (80, 80, 10))
+        self.assertEqual(size["wuling_old_dam_construction_site"], (65, 65, 10))
+        self.assertEqual({b["region"] for b in bs}, {"무릉", "4번 협곡"})
+
 
 if __name__ == "__main__":
     unittest.main()

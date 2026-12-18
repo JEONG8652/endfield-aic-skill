@@ -52,6 +52,32 @@ def ports(layout: dict, uid: str | None = None) -> list[dict]:
     return rows
 
 
+def _dims(layout: dict, v, cells=()) -> tuple[int, int]:
+    """설비를 놓을 수 있는 영역 크기: area, 없으면 거점 부지, 없으면 쓰인 칸 + 여유."""
+    area = layout.get("area") or {}
+    if area.get("w") and area.get("h"):
+        return area["w"], area["h"]
+    if v.base:
+        return v.base["size"]["w"], v.base["size"]["h"]
+    cells = list(cells)
+    return (max((c[0] for c in cells), default=0) + 3, max((c[1] for c in cells), default=0) + 3)
+
+
+def _edges(v, W, H) -> list:
+    """외부 공급·반출 끝 칸과 안쪽 방향 [(칸, 안쪽 방향)].
+    4번 협곡 거점: 창고 입출력 라인이 있는 테두리 쪽 첫 줄만. 그 밖: 영역 네 가장자리."""
+    wl = (v.base or {}).get("warehouse_line") or {}
+    if wl.get("placement") == "ring":
+        out = []
+        if "N" in wl.get("faces", []):
+            out += [((x, 0), "S") for x in range(W) if (x, -1) in v.warehouse]
+        if "W" in wl.get("faces", []):
+            out += [((0, y), "E") for y in range(H) if (-1, y) in v.warehouse]
+        return out
+    return ([((x, 0), "S") for x in range(W)] + [((x, H - 1), "N") for x in range(W)]
+            + [((0, y), "E") for y in range(H)] + [((W - 1, y), "W") for y in range(H)])
+
+
 def _router(layout: dict, v, keep_free=()):
     area = layout.get("area") or {}
     cells = set()
@@ -59,8 +85,7 @@ def _router(layout: dict, v, keep_free=()):
         cells |= p.cells
     for ln in v.lines:
         cells |= set(ln["path"])
-    W = area.get("w") or (max((c[0] for c in cells), default=0) + 3)
-    H = area.get("h") or (max((c[1] for c in cells), default=0) + 3)
+    W, H = _dims(layout, v, cells)
     blocked, pipe_over = set(), set()
     for p in v.placed.values():
         if p.m["id"] not in BRIDGES:
@@ -68,7 +93,12 @@ def _router(layout: dict, v, keep_free=()):
             if p.m["id"] in PIPE_OVER:
                 pipe_over |= p.cells
     blocked |= set(v.blocked)
-    r = Router(W, H, blocked, pipe_over)
+    ring = v.ring if v.base else 0
+    if v.base:   # 거점: 벨트·파이프는 경계 밖 테두리까지 갈 수 있다
+        bw, bh = v.base["size"]["w"], v.base["size"]["h"]
+        r = Router(bw + 2 * ring, bh + 2 * ring, blocked, pipe_over, -ring, -ring)
+    else:
+        r = Router(W, H, blocked, pipe_over)
     for ln in v.lines:
         pl = Plan(ln["id"], ln.get("item") or "", ln["lane"], "x", "x", 0.0, path=list(ln["path"]))
         r.commit(pl, pl.path, [])
@@ -111,20 +141,34 @@ def route(layout: dict, src: str, dst: str, lane: str | None = None, max_expand:
     keep = {c for c in (a, b) if c != "edge"}
     r, W, H = _router(layout, v, keep)
     plan = Plan("__new__", "", lane, "x", "x", 0.0)
+    edges = _edges(v, W, H)
+    if not edges:
+        raise HelperError("외부 공급·반출을 이을 가장자리 칸이 없습니다")
     if a == "edge":
-        starts = ([((x, 0), "S") for x in range(W)] + [((x, H - 1), "N") for x in range(W)]
-                  + [((0, y), "E") for y in range(H)] + [((W - 1, y), "W") for y in range(H)])
+        starts = list(edges)
     elif a_face:
         starts = [(a, a_face)]
     else:
         starts = [(a, f) for f in FACES]
     if b == "edge":
+        exits = {(c, OPP[d]) for c, d in edges}   # 바깥을 보고 끝남
+
         def goal(c, h):
-            return ((c[1] == H - 1 and h == "S") or (c[1] == 0 and h == "N")
-                    or (c[0] == 0 and h == "W") or (c[0] == W - 1 and h == "E"))
+            return (c, h) in exits
+
+        faces = {d for _, d in edges}   # 안쪽 방향: S=북쪽 경계, N=남쪽, E=서쪽, W=동쪽
 
         def hfun(c):
-            return min(H - 1 - c[1], c[1], c[0], W - 1 - c[0])
+            dist = []
+            if "S" in faces:
+                dist.append(abs(c[1]))
+            if "N" in faces:
+                dist.append(abs(H - 1 - c[1]))
+            if "E" in faces:
+                dist.append(abs(c[0]))
+            if "W" in faces:
+                dist.append(abs(W - 1 - c[0]))
+            return min(dist)
     else:
         def goal(c, h):
             return c == b and (b_face is None or h != b_face)
@@ -203,11 +247,7 @@ def poles(layout: dict) -> list[dict]:
         for port in p.ports:
             occupied.add(port["out_cell"])
     occupied |= set(v.blocked)
-    area = layout.get("area") or {}
-    xs = [c[0] for c in occupied] or [0]
-    ys = [c[1] for c in occupied] or [0]
-    W = area.get("w") or max(xs) + 3
-    H = area.get("h") or max(ys) + 3
+    W, H = _dims(layout, v, occupied)
     pole_m = v.machines[POLE]
     cands = []
     for x in range(W - 1):
