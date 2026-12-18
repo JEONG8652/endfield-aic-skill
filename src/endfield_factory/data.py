@@ -32,6 +32,12 @@ def load(data_dir: Path | None = None) -> tuple[list[dict], dict]:
     return recipes["recipes"], regions["regions"]
 
 
+def load_bases(data_dir: Path | None = None) -> list[dict]:
+    """거점(공장 부지) 크기 참고 값. data/bases.json(손으로 관리, 출처는 meta.sources)."""
+    d = Path(data_dir) if data_dir else DATA_DIR
+    return json.loads((d / "bases.json").read_text(encoding="utf-8"))["bases"]
+
+
 def validate(recipes: dict, regions: dict) -> None:
     errs = []
     if recipes.get("meta", {}).get("schema_version") != 1:
