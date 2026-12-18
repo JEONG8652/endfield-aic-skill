@@ -1,0 +1,188 @@
+{
+ "meta": {
+  "schema_version": 1,
+  "game_version": "1.7",
+  "note": "거점(공장 부지)별 배치 가능 영역. 손으로 관리하는 참고 값이며 IndustrialPlanner 연동이 아니다. size 는 최대 확장 기준 w×h(칸), outer_ring 은 경계 밖 테두리 폭(칸). 확장 단계별 크기와 지형 때문에 막힌 칸은 출처에 없다.",
+  "sources": {
+   "IP": "IndustrialPlanner src/registry/base-definition.ts (커밋 46b04917), 이름은 src/shared/i18n/en-us/ui.ts",
+   "AK": "anak1st/endfield-aic docs/game/04-regions.md (커밋 6398074, 2026-12-18)"
+  },
+  "checked": "2026-12-18: 두 출처의 크기·테두리 값이 모두 같음",
+  "name_ko": "무릉 거점의 한국어 이름(name_ko)은 이 작업 채널의 조사 결과. 4번 협곡 거점의 한국어 이름은 아직 확인하지 못해 null.",
+  "access_line": "access_line 의 무릉 값은 AK 문서 '自建源桩(≤N) + 基段(≤M)'을 옮긴 것(용어의 게임 내 한국어 표기는 미확인)."
+ },
+ "bases": [
+  {
+   "region": "4번 협곡",
+   "id": "valley4_protocol_core",
+   "zone_zh": "枢纽区",
+   "site_zh": "协议核心区",
+   "name_en": "Valley IV Protocol Core",
+   "name_ko": null,
+   "role": "main",
+   "size": {
+    "w": 70,
+    "h": 70
+   },
+   "outer_ring": 5,
+   "access_line": "경계 밖 북쪽·서쪽 전체(창고 반출입 라인 기본 설치)",
+   "sources": [
+    "IP",
+    "AK"
+   ]
+  },
+  {
+   "region": "4번 협곡",
+   "id": "valley4_refugee_shelter",
+   "zone_zh": "谷地通道",
+   "site_zh": "难民暂居处",
+   "name_en": "Refugee Camp",
+   "name_ko": null,
+   "role": "sub",
+   "size": {
+    "w": 40,
+    "h": 40
+   },
+   "outer_ring": 5,
+   "access_line": "경계 밖 북쪽 전체",
+   "sources": [
+    "IP",
+    "AK"
+   ]
+  },
+  {
+   "region": "4번 협곡",
+   "id": "valley4_infra_outpost",
+   "zone_zh": "源石研究园",
+   "site_zh": "基建前站",
+   "name_en": "Infra-Station",
+   "name_ko": null,
+   "role": "sub",
+   "size": {
+    "w": 40,
+    "h": 40
+   },
+   "outer_ring": 5,
+   "access_line": "경계 밖 북쪽 전체",
+   "sources": [
+    "IP",
+    "AK"
+   ]
+  },
+  {
+   "region": "4번 협곡",
+   "id": "valley4_rebuilt_command",
+   "zone_zh": "供能高地",
+   "site_zh": "重建指挥部",
+   "name_en": "Reconstruction HQ",
+   "name_ko": null,
+   "role": "sub",
+   "size": {
+    "w": 40,
+    "h": 40
+   },
+   "outer_ring": 5,
+   "access_line": "경계 밖 북쪽 전체",
+   "sources": [
+    "IP",
+    "AK"
+   ]
+  },
+  {
+   "region": "무릉",
+   "id": "wuling_protocol_core",
+   "zone_zh": "武陵城",
+   "site_zh": "协议核心区",
+   "name_en": "Wuling Protocol Core",
+   "name_ko": "무릉성",
+   "role": "main",
+   "size": {
+    "w": 80,
+    "h": 80
+   },
+   "outer_ring": 10,
+   "access_line": "직접 설치(원천 말뚝 ≤2, 구간 ≤25)",
+   "sources": [
+    "IP",
+    "AK"
+   ]
+  },
+  {
+   "region": "무릉",
+   "id": "wuling_tianwangping_aid",
+   "zone_zh": "景玉谷",
+   "site_zh": "天王坪援建点",
+   "name_en": "Sky King Flats Construction Site",
+   "name_ko": "경옥골짜기",
+   "role": "sub",
+   "size": {
+    "w": 50,
+    "h": 50
+   },
+   "outer_ring": 10,
+   "access_line": "직접 설치(원천 말뚝 ≤2, 구간 ≤12)",
+   "sources": [
+    "IP",
+    "AK"
+   ]
+  },
+  {
+   "region": "무릉",
+   "id": "wuling_heart_repair_station",
+   "zone_zh": "首墩",
+   "site_zh": "心脏修缮站",
+   "name_en": "Cardiac Remediation Station",
+   "name_ko": "수돈",
+   "role": "sub",
+   "size": {
+    "w": 50,
+    "h": 50
+   },
+   "outer_ring": 10,
+   "access_line": "직접 설치(원천 말뚝 ≤2, 구간 ≤12)",
+   "sources": [
+    "IP",
+    "AK"
+   ]
+  },
+  {
+   "region": "무릉",
+   "id": "stm_hongs_3",
+   "zone_zh": "应龙关",
+   "site_zh": "盈天台建设站",
+   "name_en": "Xiranflow Cloudseeder Station",
+   "name_ko": "응룡관문",
+   "role": "sub",
+   "size": {
+    "w": 50,
+    "h": 50
+   },
+   "outer_ring": 10,
+   "access_line": "직접 설치(원천 말뚝 ≤2, 구간 ≤12)",
+   "sources": [
+    "IP",
+    "AK"
+   ]
+  },
+  {
+   "region": "무릉",
+   "id": "wuling_old_dam_construction_site",
+   "zone_zh": "旧水坝",
+   "site_zh": "旧水坝建设点",
+   "name_en": "Old Dam Construction Site",
+   "name_ko": "옛댐",
+   "role": "sub",
+   "size": {
+    "w": 65,
+    "h": 65
+   },
+   "outer_ring": 10,
+   "access_line": "직접 설치(원천 말뚝 ≤3, 구간 ≤35)",
+   "sources": [
+    "IP",
+    "AK"
+   ],
+   "history": "IP 커밋 29965e45(2026-11-25)에서 50×50 → 65×65로 정정"
+  }
+ ]
+}
