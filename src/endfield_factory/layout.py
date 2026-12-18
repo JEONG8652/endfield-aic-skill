@@ -828,7 +828,7 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
     area = req.get("area")
     base, ext_faces = None, None
     if req.get("base"):   # 거점: 부지 크기가 영역 상한. 4번 협곡은 외부 줄을 창고 입출력 라인 쪽 경계로만
-        base = next((b for b in D.load_bases(data_dir) if req["base"] in (b["id"], b.get("name_ko"), b.get("site_zh"))), None)
+        base = next((b for b in D.load_bases(data_dir) if req["base"] in (b["id"], b.get("name_ko"), b.get("site_zh"), *b.get("aliases", []))), None)
         if base is None:
             raise LayoutError(f"data/bases.json 에 없는 거점: {req['base']}")
         region = region or base["region"]

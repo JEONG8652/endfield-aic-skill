@@ -168,6 +168,43 @@ class TestRules(unittest.TestCase):
                           "recipe": "천화로:청정수+카본 조각>식양"} for k in range(17)]
         self.assertIn("대수 상한", codes(run(L)))
 
+class TestPurifierNode(unittest.TestCase):
+    """정수 노드: 무릉성 바깥 고정 시설(재희 님 확인 2026-12-18). 부지에 놓지 않고 암관 입구/출구 link 로 잇는다."""
+
+    def lay(self, rate=300):
+        return {"region": "무릉", "base": "무릉성",
+                "machines": [{"uid": "I", "id": "udpipe_loader_1", "x": 10, "y": 10, "link": "정수 노드"},
+                             {"uid": "O", "id": "udpipe_unloader_1", "x": 20, "y": 10, "link": "정수 노드"}],
+                "belts": [],
+                "pipes": [{"id": "in", "item": "오염수", "from": "external", "rate": rate, "path": [[8, 11], [9, 11]]},
+                          {"id": "out", "item": "양정 폐액", "to": "external", "path": [[23, 11], [24, 11]]}],
+                "poles": []}
+
+    def test_ok_and_flow(self):
+        res = run(self.lay(120))
+        self.assertTrue(res["ok"], res["errors"])
+        node = res["report"]["purifier_node"]
+        self.assertAlmostEqual(node["in_ppm"], 120)   # 파이프 한 줄 120 PPM
+        self.assertAlmostEqual(node["out_ppm"], 4)
+        self.assertNotIn("정수 노드 거점", [w["code"] for w in res["warnings"]])
+
+    def test_rules(self):
+        L = self.lay()
+        L["machines"].append({"uid": "N", "id": "water_purifier_node_1", "x": 0, "y": 30})
+        self.assertIn("정수 노드 배치", codes(run(L)))
+        L = self.lay()
+        L["pipes"][1]["item"] = "청정수"
+        self.assertIn("품목 불일치", codes(run(L)))
+        L = self.lay()
+        L["pipes"] = L["pipes"][:1]
+        self.assertIn("미연결 출력", codes(run(L)))
+        L = self.lay()
+        L["machines"] += [{"uid": f"I{k}", "id": "udpipe_loader_2", "x": 30, "y": 10 + 6 * k, "link": "정수 노드"} for k in range(2)]
+        self.assertIn("정수 노드 포트", codes(run(L)))
+        L = self.lay()
+        L["base"] = "수돈"
+        self.assertIn("정수 노드 거점", [w["code"] for w in run(L)["warnings"]])
+
 
 if __name__ == "__main__":
     unittest.main()
