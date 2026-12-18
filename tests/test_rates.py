@@ -1,0 +1,98 @@
+"""rates.py 테스트: 원본 규칙 예시, 수지 보존, 지역 상한, 회귀 사례."""
+import math
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+from endfield_factory import data as D, lp, rates as R  # noqa: E402
+
+RECIPES, REGIONS = D.load()
+
+
+def solve(targets, maximize=None, region="무릉", **kw):
+    return R.solve(RECIPES, REGIONS, region, targets, maximize or {}, use_scipy=False, **kw)
+
+
+def raw(res, item):
+    return next((r["used"] for r in res["raw_usage"] if r["item"] == item), 0.0)
+
+
+class TestLP(unittest.TestCase):
+    def test_small(self):
+        r = lp.solve([-3, -2], A_ub=[[1, 1], [1, 3]], b_ub=[4, 6], use_scipy=False)
+        self.assertEqual(r.status, "optimal")
+        self.assertAlmostEqual(r.fun, -12.0)
+        self.assertEqual(lp.solve([1], A_eq=[[1]], b_eq=[-1], use_scipy=False).status, "infeasible")
+
+
+class TestRules(unittest.TestCase):
+    def test_input_wait_cycle_example(self):
+        # 원본 Notes: 2초 레시피, 재료 2개, 재료 2초에 1개 → 4초에 1회 → 0.25 PPS
+        cyc = R.input_limited_cycle(2.0, {"재료": 2.0}, {"재료": 0.5})
+        self.assertEqual(cyc, 4.0)
+        self.assertEqual(1 / cyc, 0.25)
+
+    def test_effective_cycle(self):
+        k, u, eff = R.effective_cycle(2.0, 2.4)  # 2.4대분을 3대로 → 가동률 80%, 사이클 2.5초
+        self.assertEqual(k, 3)
+        self.assertAlmostEqual(u, 0.8)
+        self.assertAlmostEqual(eff, 2.5)
+
+    def test_phase(self):
+        self.assertEqual(D.phase("식양 기체"), "gas")
+        self.assertEqual(D.phase("청정수"), "liquid")
+        self.assertEqual(D.phase("적동 병(청정수 담기 완료)"), "solid")
+        self.assertEqual(D.lane_capacity("오염수"), 120.0)
+
+
+class TestSolve(unittest.TestCase):
+    def test_simple_chain(self):
+        res = solve({"고급 야침 주사약": 6})
+        self.assertEqual(res["status"], "optimal")
+        pack = next(s for s in res["stages"] if s["id"].endswith(">고급 야침 주사약"))
+        self.assertAlmostEqual(pack["count"], 1.0)
+        self.assertAlmostEqual(raw(res, "적동 광석"), 120.0)
+        self.assertEqual(res["violations"], [])
+
+    def test_mass_balance(self):
+        res = solve({"작동 부품": 20, "고급 야침 주사약": 5})
+        bal = {}
+        for s in res["stages"]:
+            for k, v in s["outputs"].items():
+                bal[k] = bal.get(k, 0) + v
+            for k, v in s["inputs"].items():
+                bal[k] = bal.get(k, 0) - v
+        for r in res["raw_usage"]:
+            bal[r["item"]] = bal.get(r["item"], 0) + r["used"]
+        want = dict(res["targets"])
+        for k, v in res["fixed_extra"].items():
+            if not k.startswith("@"):
+                want[k] = want.get(k, 0) + v
+        for k, v in bal.items():
+            self.assertAlmostEqual(v, want.get(k, 0.0), places=4, msg=k)
+
+    def test_region_limit_battery(self):
+        # 고운 오리지늄 가루 20/개 × 오리지늄 가루 2 → 오리지늄 광물 600 상한이면 최대 15 PPM
+        self.assertEqual(solve({"고용량 무릉 배터리": 16.2}, power_balance=False)["status"], "infeasible")
+        res = solve({}, {"고용량 무릉 배터리": 1}, power_balance=False)
+        self.assertAlmostEqual(res["maximized"]["고용량 무릉 배터리"], 15.0, places=4)
+        # 전력 수지 포함: 일부를 열에너지 뱅크에서 태운다
+        res = solve({}, {"고용량 무릉 배터리": 1})
+        self.assertLess(res["maximized"]["고용량 무릉 배터리"], 15.0)
+        self.assertGreaterEqual(res["power_generated"] + 1e-6, res["power"])
+
+    def test_max_working_parts_copper_bound(self):
+        res = solve({}, {"작동 부품": 1})
+        self.assertAlmostEqual(res["maximized"]["작동 부품"], 30.0, places=4)
+        self.assertAlmostEqual(raw(res, "적동 광석"), 600.0, places=3)
+
+    def test_canyon_automatic_miners(self):
+        res = solve({"대용량 협곡 배터리": 6}, region="4번 협곡")
+        machines = {r["machine"] for r in res["raw_usage"]}
+        self.assertNotIn("휴대용 오리지늄 채굴기", machines)
+        self.assertEqual(solve({"적동 부품": 10}, region="4번 협곡")["status"], "infeasible")
+
+
+if __name__ == "__main__":
+    unittest.main()
