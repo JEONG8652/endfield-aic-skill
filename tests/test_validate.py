@@ -69,6 +69,26 @@ class TestRules(unittest.TestCase):
         res = run(L)
         self.assertIn("처리량 초과", codes(res))
 
+    def test_belt_and_pipe_may_overlap(self):
+        # 재희 님 확인(2026-12-18): 벨트와 파이프는 같은 칸에 겹칠 수 있음. 파이프 분류기·합류기는 다리가 있어 안 됨
+        L = self.base("무릉")
+        L["belts"] = [{"id": "b", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                       "path": [[x, 5] for x in range(0, 10)]}]
+        L["pipes"] = [{"id": "p", "item": "청정수", "from": "external", "to": "external", "rate": 1,
+                       "path": [[5, y] for y in range(0, 10)]}]
+        self.assertNotIn("교차", codes(run(L)))
+        L["machines"] = [{"uid": "S", "id": "pipe_splitter", "x": 2, "y": 5}]
+        L["pipes"] = []
+        self.assertIn("겹침", codes(run(L)))
+
+    def test_same_lane_still_needs_bridge(self):
+        L = self.base()
+        L["belts"] = [{"id": "a", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                       "path": [[x, 5] for x in range(0, 10)]},
+                      {"id": "b", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                       "path": [[5, y] for y in range(0, 10)]}]
+        self.assertIn("교차", codes(run(L)))
+
     def test_stacking(self):
         L = self.base("무릉")
         # rot180 영역 = 설비 x − 9, rot0 영역 = 설비 x + 9, rot270 영역 = 설비 y − 9 (같은 5×5 를 여러 방향에서 겹침)

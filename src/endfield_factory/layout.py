@@ -19,7 +19,7 @@
   3. 놓기: 공정 단계별로 위에서 아래로 줄을 세운다(입력 포트가 위, 출력 포트가 아래를 보게 회전).
      단계 배정(ASAP/ALAP) × 단계 안 순서 후보를 실제로 배선해 보고 브릿지·길이·면적이 가장 작은 것을 고른다.
   4. 경로: 줄마다 A* 탐색(꺾임 벌점). 같은 종류의 직선 구간과 직각으로 만나면 브릿지로 건넌다.
-     벨트와 파이프는 같은 칸을 쓰지 않는다(검증기 규칙). 막히면 부딪치는 줄을 뜯어내고 다시 놓는다
+     벨트와 파이프는 같은 칸에 겹쳐 지나도 된다(다른 종류의 브릿지 칸은 제외). 막히면 부딪치는 줄을 뜯어내고 다시 놓는다
      (rip-up and reroute, 경합 칸에 이력 벌점).
   5. 전력 기둥: 남은 2×2 자리에 탐욕적으로 놓아 모든 전력 설비를 덮는다.
   6. validate. 실패하면 간격을 넓혀 다시 한다. 같은 입력이면 같은 결과.
@@ -435,7 +435,20 @@ class Router:
 
     @property
     def bridges(self):
-        return {c for c, us in self.cells.items() if len(us) >= 2}
+        return {c for c in self.cells if self.bridge_lane(c)}
+
+    def bridge_lane(self, c):
+        """칸 c 에 같은 종류 두 줄이 지나면(브릿지 칸) 그 종류."""
+        for lane in ("belt", "pipe"):
+            if len(self.users(c, lane)) >= 2:
+                return lane
+        return None
+
+    def users(self, c, lane):
+        return [u for u in self.cells.get(c, []) if u[0].lane == lane]
+
+    def others(self, c, lane):
+        return [u for u in self.cells.get(c, []) if u[0].lane != lane]
 
     def inside(self, c):
         return 0 <= c[0] < self.W and 0 <= c[1] < self.H
@@ -446,17 +459,18 @@ class Router:
         r = self.reserved.get(c)
         if r is not None and r != plan.id:
             return False
-        return c not in self.cells
+        # 벨트와 파이프는 같은 칸에 겹칠 수 있다. 다만 다른 종류의 브릿지 칸은 지나지 않는다.
+        return not self.users(c, plan.lane) and len(self.others(c, plan.lane)) < 2
 
     def crossable(self, c, d, plan):
         """칸 c 를 방향 d 로 곧게 지나며 기존 줄과 직각 교차(브릿지) 가능한가."""
         if not self.inside(c) or c in self.blocked or c in self.reserved:
             return False
-        users = self.cells.get(c)
-        if not users or len(users) != 1:
+        users = self.users(c, plan.lane)
+        if len(users) != 1 or self.others(c, plan.lane):   # 브릿지 칸에는 다른 종류가 지날 수 없다
             return False
         other, k = users[0]
-        if other.lane != plan.lane or k == 0 or k == len(other.path) - 1:
+        if k == 0 or k == len(other.path) - 1:
             return False
         a, b = other.path[k - 1], other.path[k + 1]
         axis_other = "x" if a[1] == b[1] == c[1] else ("y" if a[0] == b[0] == c[0] else None)
@@ -523,8 +537,13 @@ class Router:
         br = set(bridges)
         for c in path:
             if c in br:
-                continue
-            for other, _ in self.cells.get(c, []):
+                cand = self.others(c, plan.lane)          # 브릿지 칸을 지나는 다른 종류 줄
+            else:
+                cand = self.users(c, plan.lane)
+                ot = self.others(c, plan.lane)
+                if len(ot) >= 2:                           # 다른 종류의 브릿지 칸
+                    cand = cand + ot
+            for other, _ in cand:
                 if other is not plan and other not in hit:
                     hit.append(other)
         return hit
@@ -625,12 +644,13 @@ def route_all(insts, plans, machines, W, H, blocked):
         hit = router.conflicts(pl, path, bridges)
         # 뜯는 줄이 놓았던 브릿지를 지나는 줄도 같이 뜯어야 교차 칸이 깨지지 않는다
         for c in path:
-            if c in router.cells and c not in bridges:
+            if router.users(c, pl.lane) and c not in bridges:
                 router.hist[c] = router.hist.get(c, 0.0) + 1.0
         for other in hit:
             for c in other.path:
                 for o2, _ in router.cells.get(c, []):
-                    if o2 is not other and o2 is not pl and o2 not in hit and c in router.bridges:
+                    if (o2 is not other and o2 is not pl and o2 not in hit and o2.lane == other.lane
+                            and c in router.bridges):
                         hit.append(o2)
         for other in hit:
             router.remove(other)
@@ -744,7 +764,7 @@ def layout_unit(insts, plans, machines, recipes, region, gx, gy, area=None, n_ca
 def to_layout(insts, plans, poles, region, W, H, area, router):
     ms = [{"uid": i.uid, "id": i.mid, "x": i.x, "y": i.y, "rot": i.rot, "recipe": i.recipe} for i in insts]
     for k, c in enumerate(sorted(router.bridges)):
-        lane = next(p.lane for p, _ in router.cells[c])
+        lane = router.bridge_lane(c)
         ms.append({"uid": f"브릿지{k + 1}", "id": "log_connector" if lane == "belt" else "pipe_connector",
                    "x": c[0], "y": c[1], "rot": 0})
     belts, pipes = [], []

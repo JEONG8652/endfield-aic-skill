@@ -279,33 +279,40 @@ class Validator:
                         break
                     holder = occ.get(c)
                     if holder and holder.m["id"] not in BRIDGES:
-                        self.err("겹침", f"{lid}가 {self._name(holder)}의 칸 {c}를 지납니다", lid, [c],
+                        extra = (" (파이프 분류기·합류기는 다리가 있어 벨트와도 겹칠 수 없음)"
+                                 if holder.m["id"] in {"pipe_splitter", "pipe_converger"} else "")
+                        self.err("겹침", f"{lid}가 {self._name(holder)}의 칸 {c}를 지납니다{extra}", lid, [c],
                                  f"{self._name(holder)}(차지 칸 {self._rect(holder)})를 돌아가게 경로를 바꾸세요")
                         break
                     if holder and holder.m["id"] in BRIDGES and holder.m["ports"][0]["lane"] != lane:
                         self.err("브릿지 종류", f"{lid}({lane})가 {self._name(holder)}를 지납니다", lid)
                     lane_occ.setdefault(c, []).append((line, path.index(c)))
-        for c, users in lane_occ.items():
-            if len(users) < 2:
-                continue
-            holder = occ.get(c)
-            names = ", ".join(u[0]["id"] for u in users)
-            if not holder or holder.m["id"] not in BRIDGES:
-                self.err("교차", f"칸 {c}: {names} 겹침. 교차는 물류 브릿지에서만 가능합니다", names, [c],
-                         "같은 종류(벨트끼리·파이프끼리)가 직각으로 곧게 지나면 그 칸에 브릿지(log_connector / pipe_connector)를 "
-                         "두고, 아니면 한 줄을 돌아가게 하세요. 벨트와 파이프는 같은 칸을 쓸 수 없습니다")
-                continue
-            if len(users) > 2:
-                self.err("교차", f"브릿지 칸 {c}에 3개 이상이 지납니다: {names}", names)
-                continue
-            dirs = []
-            for line, i in users:
-                p = line["path"]
-                nb = p[i - 1] if i > 0 else p[i + 1] if i + 1 < len(p) else None
-                dirs.append("x" if nb and nb[1] == c[1] else "y")
-            if dirs[0] == dirs[1]:
-                self.err("교차", f"브릿지 칸 {c}: {names} 직각 교차가 아닙니다", names)
+        for c, all_users in lane_occ.items():
+            # 벨트와 파이프는 같은 칸에 겹칠 수 있다(재희 님 확인 2026-12-18). 같은 종류끼리만 교차 규칙을 본다.
+            for lane in ("belt", "pipe"):
+                users = [u for u in all_users if u[0]["lane"] == lane]
+                if len(users) >= 2:
+                    self._check_cross(c, users, occ)
         self.lane_occ = lane_occ
+
+    def _check_cross(self, c, users, occ):
+        holder = occ.get(c)
+        names = ", ".join(u[0]["id"] for u in users)
+        if not holder or holder.m["id"] not in BRIDGES:
+            self.err("교차", f"칸 {c}: {names} 겹침. 같은 종류끼리의 교차는 물류 브릿지에서만 가능합니다", names, [c],
+                     "같은 종류(벨트끼리·파이프끼리)가 직각으로 곧게 지나면 그 칸에 브릿지(log_connector / pipe_connector)를 "
+                     "두고, 아니면 한 줄을 돌아가게 하세요. 벨트와 파이프는 서로 겹쳐 지나도 됩니다")
+            return
+        if len(users) > 2:
+            self.err("교차", f"브릿지 칸 {c}에 3개 이상이 지납니다: {names}", names, [c])
+            return
+        dirs = []
+        for line, i in users:
+            p = line["path"]
+            nb = p[i - 1] if i > 0 else p[i + 1] if i + 1 < len(p) else None
+            dirs.append("x" if nb and nb[1] == c[1] else "y")
+        if dirs[0] == dirs[1]:
+            self.err("교차", f"브릿지 칸 {c}: {names} 직각 교차가 아닙니다", names, [c])
 
     # -- 레시피 ------------------------------------------------------------
     def _recipes(self):
