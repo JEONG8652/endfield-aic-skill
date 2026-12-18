@@ -1,0 +1,919 @@
+"""자동 배치기 (2단계-3, 1차: 표준 라이브러리 휴리스틱).
+
+입력(배치 요청 JSON):
+  {"name": "...", "region": "4번 협곡",
+   "machines": [{"recipe": "<레시피 id>", "count": 2, "util": 0.83, "id": "<설비 id, 생략 가능>"}],
+                                                  # util: 가동률(기본 1). rates 의 count / count_int
+   "area": {"w": 40, "h": 40, "blocked": []}      # 생략하면 필요한 만큼
+   "options": {"replicate": true}}                # 대수의 최대공약수만큼 같은 단위를 복제
+출력: layout.json (validate 를 통과한 것만 결과로 낸다)
+
+순서
+  1. 단위: 대수를 최대공약수로 나눠 반복 단위를 만든다(같은 단위를 옆으로 복제).
+  2. 배선 계획: 품목마다 생산 설비 → 소비 설비 줄을 정한다. 검증기 규칙(설비는 같은 품목을 연결된
+     출력 줄에 똑같이 나눔)을 지키도록 생산 설비마다 줄 수를 고르고 소비 설비 수요에 맞게 묶는다.
+     소비 설비가 받는 양이 수요의 -5%~+10% 안이면 그대로 두고(가동률이 조금 낮거나 '정체' 경고),
+     더 모자라면 외부 공급 줄, 남으면 외부 반출 줄을 만든다(네 가장자리 어디든).
+     상시 소모(전환기의 식양 기체 6 PPM 등)는 전용 포트(consume_input)로 따로 받고, 자기 출력을
+     자기에게 되돌리지 않는다(처음에 시작하지 못함) → 외부 공급.
+  3. 놓기: 공정 단계별로 위에서 아래로 줄을 세운다(입력 포트가 위, 출력 포트가 아래를 보게 회전).
+     단계 배정(ASAP/ALAP) × 단계 안 순서 후보를 실제로 배선해 보고 브릿지·길이·면적이 가장 작은 것을 고른다.
+  4. 경로: 줄마다 A* 탐색(꺾임 벌점). 같은 종류의 직선 구간과 직각으로 만나면 브릿지로 건넌다.
+     벨트와 파이프는 같은 칸에 겹쳐 지나도 된다(다른 종류의 브릿지 칸은 제외). 막히면 부딪치는 줄을 뜯어내고 다시 놓는다
+     (rip-up and reroute, 경합 칸에 이력 벌점).
+  5. 전력 기둥: 남은 2×2 자리에 탐욕적으로 놓아 모든 전력 설비를 덮는다.
+  6. validate. 실패하면 간격을 넓혀 다시 한다. 같은 입력이면 같은 결과.
+
+1차 범위 밖: 명회로·기체 분산기 영역, 열에너지 뱅크(발전분은 외부 공급 전력으로 넣음), 정수 노드,
+분류기·합류기 자동 삽입. --from-rates 는 이것들을 빼고 뺀 목록을 알려 준다.
+"""
+from __future__ import annotations
+
+import argparse
+import heapq
+import json
+import math
+import time
+import sys
+from dataclasses import dataclass, field
+from functools import reduce
+from itertools import product
+from pathlib import Path
+
+from . import data as D
+from .validate import (BELT_PPM, BRIDGES, DIRS, FACES, OPP, PIPE_PPM, POLE, UPKEEP_GROUP, has_upkeep_port, load_machines, place, upkeep_key,
+                       validate_layout)
+
+CAP = {"belt": BELT_PPM, "pipe": PIPE_PPM}
+EPS = 1e-6
+class LayoutError(Exception):
+    pass
+
+
+# ---------------------------------------------------------------------------
+# 데이터
+# ---------------------------------------------------------------------------
+
+def item_lane(item: str) -> str:
+    return "belt" if D.phase(item) == "solid" else "pipe"
+
+
+def _group_takes(group: str, item: str) -> bool:
+    ph = D.phase(item)
+    g = (group or "").split("_")[0]
+    return {"item": ph == "solid", "gas": ph == "gas", "liquid": ph == "liquid",
+            "fluid": ph != "solid"}.get(g, True)
+
+
+def pick_machine(recipe: dict, machines: dict) -> str | None:
+    """레시피의 설비 이름(name_ko)이 같은 설비 중, 입출력 품목을 받을 포트(종류·방향·포트 묶음 이름)가 모두
+    있는 것. 여럿이면 남는 포트가 가장 적은 것(예: 성형기 일반형 vs 기체 입력형)."""
+    best = None
+    for k, m in machines.items():
+        if recipe["machine"] not in (m.get("name_ko") or []):
+            continue
+        ports = [p for p in m["ports"] if p.get("group") != UPKEEP_GROUP]
+        ios = [(io["item"], "input") for io in recipe["inputs"]] + [(io["item"], "output") for io in recipe["outputs"]]
+        if not all(any(p["dir"] == d and p["lane"] == item_lane(it) and _group_takes(p.get("group"), it) for p in ports)
+                   for it, d in ios):
+            continue
+        used = {(item_lane(it), d) for it, d in ios}
+        spare = sum(1 for p in ports if (p["lane"], p["dir"]) not in used)
+        if best is None or spare < best[0]:
+            best = (spare, k)
+    return best[1] if best else None
+
+
+def net_rates(recipe: dict, upkeep_port: bool = False) -> dict:
+    """설비 1대 전속력 순 PPM. upkeep_port=True(전용 소모 포트가 있는 설비)면 상시 소모를 '유지:품목' 으로 따로 센다."""
+    t = recipe.get("time_s") or 0
+    net: dict = {}
+    if t <= 0:
+        return net
+    for io in recipe["inputs"]:
+        net[io["item"]] = net.get(io["item"], 0) - io["qty"] * 60 / t
+    for io in recipe["outputs"]:
+        net[io["item"]] = net.get(io["item"], 0) + io["qty"] * 60 / t * io.get("prob", 1.0)
+    for u in (recipe.get("rules") or {}).get("upkeep", []) or []:
+        key = upkeep_key(u["item"]) if upkeep_port else u["item"]
+        net[key] = net.get(key, 0) - u["ppm"]
+    return {k: v for k, v in net.items() if abs(v) > EPS}
+
+
+def best_rot(m: dict) -> int:
+    """입력 포트는 위(N), 출력 포트는 아래(S)를 보게 하는 회전. 파이프 포트는 좌우도 허용."""
+    def score(rot):
+        s = 0
+        for p in m["ports"]:
+            f = FACES[(FACES.index(p["face"]) + rot // 90) % 4]
+            want = "N" if p["dir"] == "input" else "S"
+            s += 2 if f == want else (1 if f not in (OPP[want],) else -1)
+        return s
+    return max((0, 90, 180, 270), key=lambda r: (score(r), -r))
+
+
+# ---------------------------------------------------------------------------
+# 1·2. 단위와 배선 계획
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Inst:
+    uid: str
+    mid: str
+    recipe: str
+    net: dict
+    stage: int = 0
+    x: int = 0
+    y: int = 0
+    rot: int = 0
+
+
+@dataclass
+class Plan:
+    """한 줄: src/dst 는 Inst.uid 또는 'ext'."""
+    id: str
+    item: str
+    lane: str
+    src: str
+    dst: str
+    rate: float
+    path: list = field(default_factory=list)
+    src_port: int | None = None
+    dst_port: int | None = None
+    upkeep: bool = False      # 받는 쪽이 상시 소모 전용 포트(consume_input)
+
+
+def port_count(m: dict, lane: str, direction: str, upkeep: bool = False) -> int:
+    return sum(1 for p in m["ports"] if p["lane"] == lane and p["dir"] == direction
+               and (p.get("group") == UPKEEP_GROUP) == upkeep)
+
+
+UNDER = 0.05      # 소비 설비가 수요보다 이만큼(비율)까지 덜 받아도 외부 공급 줄을 따로 만들지 않음(가동률만 조금 낮아짐)
+OVER = 0.10       # 수요보다 이만큼(비율)까지 더 받아도 됨(앞 설비가 조금 밀림: 검증기 '정체' 경고)
+FLOW_TOL = 0.01   # PPM. 이보다 작은 차이는 반올림 오차로 본다
+SEARCH_LIMIT = 20000
+
+
+def _within(got, need):
+    return need * (1 - UNDER) - FLOW_TOL <= got <= need * (1 + OVER) + FLOW_TOL
+
+
+def plan_item(item, lane, producers, consumers, free_out, free_in):
+    """한 품목의 줄 묶음. producers/consumers: [(uid, rate)], free_*: uid → 남은 포트 수.
+
+    생산 설비 i 가 k_i 줄을 쓰면 줄마다 rate_i / k_i (검증기·게임의 같은 양 분배).
+    소비 설비마다 받는 양이 수요의 -5%~+10% 안이면 그대로 두고, 더 모자라면 외부 공급 줄을 붙인다.
+    남는 줄은 외부 반출. 비용 = (외부 공급 줄 수, 외부 반출 줄 수, 줄 수, 수요와의 차이).
+    """
+    cap = CAP[lane]
+    producers = [(u, r) for u, r in producers if r > FLOW_TOL]
+    consumers = [(u, d) for u, d in consumers if d > FLOW_TOL]
+    best = None
+    choices = []
+    for uid, r in producers:
+        lo = max(1, math.ceil(r / cap - 1e-9))
+        hi = max(lo, min(free_out[uid], len(consumers) + 1))
+        choices.append(list(range(lo, hi + 1)))
+    combos = list(product(*choices)) if producers else [()]
+    combos.sort(key=sum)
+    for ks in combos[:400]:
+        lines = []
+        for (uid, r), k in zip(producers, ks):
+            lines += [(uid, r / k)] * k
+        res = _assign(lines, consumers, free_in, cap)
+        if res is not None and (best is None or res[0] < best[0]):
+            best = res
+    if best is None:
+        raise LayoutError(f"{item}: 포트 수 안에서 줄을 나눌 수 없습니다")
+    return best[1]
+
+
+def _assign(lines, consumers, free_in, cap):
+    """줄(생산 쪽)을 소비 설비 또는 외부 반출에 묶는다. 반환: (비용, [(src, dst, rate)]) 또는 None."""
+    need = {uid: d for uid, d in consumers}
+    got = {uid: 0.0 for uid, _ in consumers}
+    ports = {uid: free_in[uid] for uid, _ in consumers}
+    order = sorted(range(len(lines)), key=lambda i: -lines[i][1])
+    out, best, count = [], [None], [0]
+
+    def finish():
+        add, n_ext, err = [], 0, 0.0
+        for uid, d in consumers:
+            r = d - got[uid]
+            if _within(got[uid], d):
+                err += abs(r)
+                continue
+            if r < 0:
+                return None          # 너무 많이 받음
+            n = max(1, math.ceil(r / cap - 1e-9))
+            if n > ports[uid]:
+                return None
+            add += [("ext", uid, r / n)] * n
+            n_ext += n
+        n_sink = sum(1 for o in out if o[1] == "ext")
+        return (n_ext, n_sink, len(out) + len(add), round(err, 6)), out + add
+
+    def rec(i):
+        count[0] += 1
+        if count[0] > SEARCH_LIMIT:
+            return
+        if i == len(order):
+            f = finish()
+            if f is not None and (best[0] is None or f[0] < best[0][0]):
+                best[0] = (f[0], list(f[1]))
+            return
+        src, r = lines[order[i]]
+        tried = set()
+        for uid, d in sorted(consumers, key=lambda c: -(need[c[0]] - got[c[0]])):
+            key = (round(got[uid], 4), ports[uid], round(need[uid], 4))
+            if uid.split(UPK)[0] == src:
+                continue   # 자기 출력을 자기 입력으로 되돌리면 처음에 시작하지 못한다
+            if ports[uid] > 0 and got[uid] + r <= need[uid] * (1 + OVER) + FLOW_TOL and key not in tried:
+                tried.add(key)
+                got[uid] += r
+                ports[uid] -= 1
+                out.append((src, uid, r))
+                rec(i + 1)
+                out.pop()
+                got[uid] -= r
+                ports[uid] += 1
+        out.append((src, "ext", r))   # 남는 몫은 외부 반출
+        rec(i + 1)
+        out.pop()
+
+    rec(0)
+    return best[0]
+
+
+def build_units(req: dict, recipes: dict, machines: dict):
+    specs = []
+    for s in req["machines"]:
+        r = recipes.get(s["recipe"])
+        if not r:
+            raise LayoutError(f"레시피 없음: {s['recipe']}")
+        mid = s.get("id") or pick_machine(r, machines)
+        if not mid or mid not in machines:
+            raise LayoutError(f"{s['recipe']}: 설비 id 를 정할 수 없습니다. 'id' 를 지정하세요")
+        specs.append((s["recipe"], mid, int(s.get("count", 1)), float(s.get("util", 1.0))))
+    counts = [c for _, _, c, _ in specs if c > 0]
+    g = reduce(math.gcd, counts) if (req.get("options", {}).get("replicate", True) and counts) else 1
+    insts = []
+    for rid, mid, c, util in specs:
+        # 상시 소모(유지:)는 가동률과 상관없이 대당 일정(rates 의 정수 대수 기준 계산과 같음)
+        net = {k: v if k.startswith(upkeep_key("")) else v * util
+               for k, v in net_rates(recipes[rid], has_upkeep_port(machines[mid])).items()}
+        for k in range(c // g):
+            insts.append(Inst(f"{_short(recipes[rid])}{len(insts) + 1}", mid, rid, net))
+    return insts, g
+
+
+def _short(r):
+    return r["machine"].split("(")[0].replace(" ", "")[:4]
+
+
+UPK = "\t유지"   # plan_item 안에서 '설비의 상시 소모 포트' 를 일반 입력과 구분하는 꼬리표
+
+
+def wiring(insts, machines):
+    by = {i.uid: i for i in insts}
+    items = sorted({k[len(upkeep_key("")):] if k.startswith(upkeep_key("")) else k for i in insts for k in i.net})
+    free_out, free_in = {}, {}
+    for i in insts:
+        m = machines[i.mid]
+        for lane in ("belt", "pipe"):
+            free_out[(i.uid, lane)] = port_count(m, lane, "output")
+            free_in[(i.uid, lane)] = port_count(m, lane, "input")
+            free_in[(i.uid + UPK, lane)] = port_count(m, lane, "input", upkeep=True)
+    plans = []
+    for item in items:
+        lane = item_lane(item)
+        uk = upkeep_key(item)
+        prod = [(i.uid, i.net[item]) for i in insts if i.net.get(item, 0) > 0]
+        cons = ([(i.uid, -i.net[item]) for i in insts if i.net.get(item, 0) < 0]
+                + [(i.uid + UPK, -i.net[uk]) for i in insts if i.net.get(uk, 0) < 0])
+        fo = {u: free_out[(u, lane)] for u, _ in prod}
+        fi = {u: free_in[(u, lane)] for u, _ in cons}
+        for u, _ in prod:
+            if fo[u] == 0:
+                raise LayoutError(f"{by[u].mid}에 {item}({lane}) 출력 포트가 없습니다")
+        for u, _ in cons:
+            if fi[u] == 0:
+                raise LayoutError(f"{by[u.split(UPK)[0]].mid}에 {item}({lane}) 입력 포트가 없습니다")
+        for src, dst, rate in plan_item(item, lane, prod, cons, fo, fi):
+            if src != "ext":
+                free_out[(src, lane)] -= 1
+            if dst != "ext":
+                free_in[(dst, lane)] -= 1
+            up = dst.endswith(UPK)
+            plans.append(Plan(f"{item}{len(plans) + 1}", item, lane, src, dst.split(UPK)[0], rate, upkeep=up))
+    return plans
+
+
+# ---------------------------------------------------------------------------
+# 3. 놓기
+# ---------------------------------------------------------------------------
+
+def assign_stages(insts, plans, mode="asap"):
+    by = {i.uid: i for i in insts}
+    preds = {i.uid: set() for i in insts}
+    for p in plans:
+        if p.src != "ext" and p.dst != "ext":
+            preds[p.dst].add(p.src)
+    memo = {}
+
+    def depth(u, seen=()):
+        if u in memo:
+            return memo[u]
+        if u in seen:
+            return 0
+        d = 0 if not preds[u] else 1 + max(depth(v, seen + (u,)) for v in preds[u])
+        memo[u] = d
+        return d
+
+    for u in by:
+        by[u].stage = depth(u)
+    if mode != "alap":
+        return
+    # 가능한 늦게(ALAP): 소비처 바로 위 단계로 내린다
+    succs = {u: [p.dst for p in plans if p.src == u and p.dst != "ext"] for u in by}
+    for u in sorted(by, key=lambda u: -by[u].stage):
+        if succs[u]:
+            by[u].stage = max(by[u].stage, min(by[v].stage for v in succs[u]) - 1)
+
+
+def order_rows(insts, plans):
+    """같은 단계 안의 순서: 위 단계(공급원)의 평균 위치 순으로 → 아래로 내려가며 교차를 줄인다.
+    0단계는 아래 단계(소비처)의 평균 위치로 한 번 더 정렬."""
+    rows: dict = {}
+    for i in insts:
+        rows.setdefault(i.stage, []).append(i)
+    pos = {}
+    for st in sorted(rows):
+        for k, i in enumerate(rows[st]):
+            pos[i.uid] = k / max(1, len(rows[st]) - 1)
+    preds = {i.uid: [] for i in insts}
+    succs = {i.uid: [] for i in insts}
+    for p in plans:
+        if p.src != "ext" and p.dst != "ext":
+            preds[p.dst].append(p.src)
+            succs[p.src].append(p.dst)
+    for _ in range(3):
+        for st in sorted(rows)[1:]:
+            rows[st].sort(key=lambda i: sum(pos[u] for u in preds[i.uid]) / len(preds[i.uid]) if preds[i.uid] else pos[i.uid])
+            for k, i in enumerate(rows[st]):
+                pos[i.uid] = k / max(1, len(rows[st]) - 1)
+        for st in sorted(rows, reverse=True)[1:]:
+            rows[st].sort(key=lambda i: sum(pos[u] for u in succs[i.uid]) / len(succs[i.uid]) if succs[i.uid] else pos[i.uid])
+            for k, i in enumerate(rows[st]):
+                pos[i.uid] = k / max(1, len(rows[st]) - 1)
+    return rows
+
+
+def row_candidates(rows, n_max=40, seed=7):
+    """단계별 순서 후보: 무게중심 순서 + 레시피 묶음 순서를 바꾼 것들(같은 레시피는 붙여 둔다)."""
+    import random
+    rng = random.Random(seed)
+    base = {st: list(r) for st, r in rows.items()}
+    cands = [base]
+
+    def grouped(row, order=None):
+        groups = {}
+        for i in row:
+            groups.setdefault(i.recipe, []).append(i)
+        keys = list(groups)
+        if order is not None:
+            keys = order(keys)
+        return [i for k in keys for i in groups[k]]
+
+    cands.append({st: grouped(r) for st, r in base.items()})
+    seen = set()
+    for _ in range(n_max * 3):
+        if len(cands) >= n_max:
+            break
+        c = {st: grouped(r, lambda ks: rng.sample(ks, len(ks))) for st, r in base.items()}
+        if rng.random() < 0.5:
+            st = rng.choice(list(c))
+            c[st] = list(reversed(c[st]))
+        key = tuple((st, tuple(i.uid for i in r)) for st, r in sorted(c.items()))
+        if key in seen:
+            continue
+        seen.add(key)
+        cands.append(c)
+    return cands
+
+
+def place_rows(rows, machines, gx, gy, top, side):
+    y = top
+    width = 0
+    for st in sorted(rows):
+        row = rows[st]
+        x = side
+        hmax = 0
+        for i in row:
+            m = machines[i.mid]
+            i.rot = best_rot(m)
+            w, h = (m["h"], m["w"]) if i.rot % 180 else (m["w"], m["h"])
+            i.x, i.y = x, y
+            x += w + gx
+            hmax = max(hmax, h)
+        width = max(width, x - gx + side)
+        y += hmax + gy
+    return width, y - gy
+
+
+# ---------------------------------------------------------------------------
+# 4. 경로
+# ---------------------------------------------------------------------------
+
+class Router:
+    def __init__(self, W, H, blocked, pipe_over=()):
+        self.W, self.H = W, H
+        self.blocked = set(blocked)
+        self.pipe_over = set(pipe_over)   # 파이프만 지날 수 있는 막힌 칸(벨트 물류 설비)
+        self.reserved_lane: dict = {}     # 칸 → 예약한 포트의 종류(다른 종류 줄은 지나갈 수 있음)
+        self.cells: dict = {}      # 칸 → [(plan, index)]
+        self.reserved: dict = {}   # 칸 → plan id (끝점 예약)
+        self.hist: dict = {}       # 칸 → 경합 이력 가산(되풀이 충돌 회피)
+
+    @property
+    def bridges(self):
+        return {c for c in self.cells if self.bridge_lane(c)}
+
+    def bridge_lane(self, c):
+        """칸 c 에 같은 종류 두 줄이 지나면(브릿지 칸) 그 종류."""
+        for lane in ("belt", "pipe"):
+            if len(self.users(c, lane)) >= 2:
+                return lane
+        return None
+
+    def users(self, c, lane):
+        return [u for u in self.cells.get(c, []) if u[0].lane == lane]
+
+    def others(self, c, lane):
+        return [u for u in self.cells.get(c, []) if u[0].lane != lane]
+
+    def inside(self, c):
+        return 0 <= c[0] < self.W and 0 <= c[1] < self.H
+
+    def held(self, c, plan):
+        """다른 줄의 끝점 예약 칸인가(다른 종류 포트의 예약은 무시: 벨트와 파이프는 겹칠 수 있다)."""
+        r = self.reserved.get(c)
+        return r is not None and r != plan.id and self.reserved_lane.get(c, plan.lane) == plan.lane
+
+    def is_blocked(self, c, plan):
+        return c in self.blocked and not (plan.lane == "pipe" and c in self.pipe_over)
+
+    def other_bridge(self, c, lane):
+        """칸 c 가 지나갈 수 없는 다른 종류의 브릿지 칸인가. 파이프는 벨트 칸 어디든 지날 수 있고(브릿지 포함),
+        벨트는 파이프 브릿지 칸을 지날 수 없다(재희 님 확인 2026-12-18)."""
+        return lane == "belt" and len(self.others(c, lane)) >= 2
+
+    def free_for(self, c, plan):
+        if not self.inside(c) or self.is_blocked(c, plan) or self.held(c, plan):
+            return False
+        # 벨트와 파이프는 같은 칸에 겹칠 수 있다. 벨트는 파이프 브릿지 칸을 지나지 않는다.
+        return not self.users(c, plan.lane) and not self.other_bridge(c, plan.lane)
+
+    def crossable(self, c, d, plan):
+        """칸 c 를 방향 d 로 곧게 지나며 기존 줄과 직각 교차(브릿지) 가능한가."""
+        if not self.inside(c) or self.is_blocked(c, plan) or (c in self.reserved and self.reserved_lane.get(c, plan.lane) == plan.lane):
+            return False
+        users = self.users(c, plan.lane)
+        if len(users) != 1:
+            return False
+        if plan.lane == "pipe" and self.others(c, plan.lane):   # 벨트는 파이프 브릿지 칸을 지날 수 없다
+            return False
+        other, k = users[0]
+        if k == 0 or k == len(other.path) - 1:
+            return False
+        a, b = other.path[k - 1], other.path[k + 1]
+        axis_other = "x" if a[1] == b[1] == c[1] else ("y" if a[0] == b[0] == c[0] else None)
+        axis_mine = "x" if d in ("E", "W") else "y"
+        return axis_other is not None and axis_other != axis_mine
+
+    def route(self, plan, starts, goal_fn, hfun, max_expand=60000, soft=False):
+        """starts: [(칸, 들어온 방향)] 중 하나에서 출발(여러 출발점을 한 번에 탐색).
+        goal_fn(cell, heading) → 도착 가능 여부, hfun(cell) → 남은 거리 추정.
+        soft=True: 다른 줄이 쓰는 칸도 (큰 비용을 치르고) 지나갈 수 있다 → 그 줄들을 뜯어내고 다시 놓는 데 쓴다."""
+        openq, best, parent = [], {}, {}
+        for start, h0 in starts:
+            if self.free_for(start, plan) and best.get((start, h0), 1e18) > 0:
+                best[(start, h0)] = 0.0
+                heapq.heappush(openq, (hfun(start), 0.0, start, h0))
+        n = 0
+        while openq:
+            f, g, c, h = heapq.heappop(openq)
+            if g > best.get((c, h), 1e18):
+                continue
+            if goal_fn(c, h):
+                path, bridges = [c], []
+                key = (c, h)
+                while key in parent:
+                    key, via = parent[key]
+                    if via:
+                        path.append(via)
+                        bridges.append(via)
+                    path.append(key[0])
+                return list(reversed(path)), bridges
+            n += 1
+            if n > max_expand:
+                return None
+            for d in FACES:
+                if d == OPP[h]:
+                    continue
+                dx, dy = DIRS[d]
+                nc = (c[0] + dx, c[1] + dy)
+                step = 1.0 + (0.4 if d != h else 0.0)
+                if self.free_for(nc, plan):
+                    nk, ng, via, to = (nc, d), g + step + self.hist.get(nc, 0.0), None, nc
+                elif self.crossable(nc, d, plan) and self.free_for((nc[0] + dx, nc[1] + dy), plan):
+                    nc2 = (nc[0] + dx, nc[1] + dy)
+                    nk, ng, via, to = (nc2, d), g + step + 7.0, nc, nc2
+                elif soft and self.soft_ok(nc, plan):
+                    nk, ng, via, to = (nc, d), g + step + 25.0 + 3 * self.hist.get(nc, 0.0), None, nc
+                else:
+                    continue
+                if ng < best.get(nk, 1e18):
+                    best[nk] = ng
+                    parent[nk] = ((c, h), via)
+                    heapq.heappush(openq, (ng + hfun(to), ng, to, d))
+        return None
+
+    def soft_ok(self, c, plan):
+        if not self.inside(c) or self.is_blocked(c, plan):
+            return False
+        r = self.reserved.get(c)
+        return r is None or r == plan.id
+
+    def conflicts(self, plan, path, bridges):
+        """path 가 지금 놓인 줄들과 부딪치는 줄 목록(정상 브릿지 교차는 제외)."""
+        hit = []
+        br = set(bridges)
+        for c in path:
+            if c in br:
+                # 파이프 브릿지 칸을 지나는 벨트만 부딪침(파이프는 벨트 브릿지 위를 지날 수 있다)
+                cand = self.others(c, plan.lane) if plan.lane == "pipe" else []
+            else:
+                cand = self.users(c, plan.lane)
+                if self.other_bridge(c, plan.lane):        # 벨트가 파이프 브릿지 칸을 지남
+                    cand = cand + self.others(c, plan.lane)
+            for other, _ in cand:
+                if other is not plan and other not in hit:
+                    hit.append(other)
+        return hit
+
+    def commit(self, plan, path, bridges):
+        plan.path = path
+        for k, c in enumerate(path):
+            self.cells.setdefault(c, []).append((plan, k))
+
+    def remove(self, plan):
+        for c in plan.path:
+            us = [u for u in self.cells.get(c, []) if u[0] is not plan]
+            if us:
+                self.cells[c] = us
+            else:
+                self.cells.pop(c, None)
+        plan.path = []
+
+
+def _ports(inst, machines):
+    p = place(inst.uid, machines[inst.mid], {"x": inst.x, "y": inst.y, "rot": inst.rot})
+    return p
+
+
+def route_all(insts, plans, machines, W, H, blocked):
+    by = {i.uid: i for i in insts}
+    placed = {i.uid: _ports(i, machines) for i in insts}
+    blocked = set(blocked)
+    for p in placed.values():
+        blocked |= p.cells
+    router = Router(W, H, blocked)
+    used = set()
+    # 포트 고르기: 상대 쪽에 가까운 포트부터
+    def centre(uid):
+        p = placed[uid]
+        return (p.x + p.w / 2, p.y + p.h / 2)
+
+    for pl in sorted(plans, key=lambda q: (q.src == "ext", q.dst == "ext")):
+        for side, uid, want in (("src", pl.src, "output"), ("dst", pl.dst, "input")):
+            if uid == "ext":
+                continue
+            other = pl.dst if side == "src" else pl.src
+            oc = centre(other) if other != "ext" else (centre(uid)[0], -1 if side == "dst" else H)
+            cands = [k for k, port in enumerate(placed[uid].ports)
+                     if port["dir"] == want and port["lane"] == pl.lane and (uid, k) not in used
+                     and (want == "output" or (port.get("group") == UPKEEP_GROUP) == pl.upkeep)]
+            if not cands:
+                raise LayoutError(f"{uid}: {pl.lane} {want} 포트 부족")
+            k = min(cands, key=lambda k: abs(placed[uid].ports[k]["out_cell"][0] - oc[0])
+                    + abs(placed[uid].ports[k]["out_cell"][1] - oc[1]))
+            used.add((uid, k))
+            setattr(pl, f"{side}_port", k)
+            router.reserved[placed[uid].ports[k]["out_cell"]] = pl.id
+
+    border_in = ([((x, 0), "S") for x in range(W)] + [((x, H - 1), "N") for x in range(W)]
+                 + [((0, y), "E") for y in range(H)] + [((W - 1, y), "W") for y in range(H)])
+
+    def at_exit(c, h):  # 외부 반출: 네 가장자리 중 하나에서 바깥을 보고 끝남
+        return ((c[1] == H - 1 and h == "S") or (c[1] == 0 and h == "N")
+                or (c[0] == 0 and h == "W") or (c[0] == W - 1 and h == "E"))
+
+    def to_border(c):
+        return min(H - 1 - c[1], c[1], c[0], W - 1 - c[0])
+
+    def endpoints(pl):
+        if pl.src != "ext":
+            port = placed[pl.src].ports[pl.src_port]
+            starts = [(port["out_cell"], port["face"])]
+        else:
+            starts = None
+        if pl.dst != "ext":
+            port = placed[pl.dst].ports[pl.dst_port]
+            end, exit_h = port["out_cell"], OPP[port["face"]]
+            goal = lambda c, h, e=end, x=exit_h: c == e and h != OPP[x]
+            hfun = lambda c, e=end: abs(c[0] - e[0]) + abs(c[1] - e[1])
+            if starts is None:   # 외부 공급: 네 가장자리 중 가까운 칸들에서 출발
+                starts = sorted(border_in, key=lambda s: hfun(s[0]))[:24]
+        else:
+            goal, hfun = at_exit, to_border
+        return starts, goal, hfun
+
+    order = sorted(plans, key=lambda q: _est_len(q, placed, H))
+    queue = list(order)
+    budget = 4 * len(plans)         # 뜯어내고 다시 놓기(rip-up and reroute) 횟수 상한(넘으면 이 후보는 버림)
+    while queue:
+        pl = queue.pop(0)
+        starts, goal, hfun = endpoints(pl)
+        res = router.route(pl, starts, goal, hfun, max_expand=20000)
+        if res is not None:
+            router.commit(pl, *res)
+            continue
+        budget -= 1
+        res = router.route(pl, starts, goal, hfun, max_expand=40000, soft=True) if budget > 0 else None
+        if res is None:
+            left = [pl] + queue
+            raise LayoutError(f"경로를 찾지 못한 줄 {len(left)}개: {', '.join(p.id for p in left[:5])}")
+        path, bridges = res
+        hit = router.conflicts(pl, path, bridges)
+        # 뜯는 줄이 놓았던 브릿지를 지나는 줄도 같이 뜯어야 교차 칸이 깨지지 않는다
+        for c in path:
+            if router.users(c, pl.lane) and c not in bridges:
+                router.hist[c] = router.hist.get(c, 0.0) + 1.0
+        for other in hit:
+            for c in other.path:
+                for o2, _ in router.cells.get(c, []):
+                    if (o2 is not other and o2 is not pl and o2 not in hit and o2.lane == other.lane
+                            and c in router.bridges):
+                        hit.append(o2)
+        for other in hit:
+            router.remove(other)
+        router.commit(pl, path, bridges)
+        queue.extend(hit)
+    return placed, router
+
+
+def _est_len(pl, placed, H):
+    def c(uid, side):
+        if uid == "ext":
+            return None
+        p = placed[uid]
+        return (p.x + p.w / 2, p.y + p.h / 2)
+    a, b = c(pl.src, "src"), c(pl.dst, "dst")
+    if a and b:
+        return abs(a[0] - b[0]) + abs(a[1] - b[1])
+    return (a or b)[1] if (a or b) else 0
+
+
+# ---------------------------------------------------------------------------
+# 5. 전력 기둥
+# ---------------------------------------------------------------------------
+
+def place_poles(insts, placed, router, machines, recipes, W, H):
+    need = []
+    for i in insts:
+        pw = max(machines[i.mid].get("power", 0) or 0, recipes[i.recipe].get("power") or 0)
+        if pw > 0:
+            need.append(placed[i.uid])
+    if not need:
+        return []
+    occupied = set(router.blocked) | set(router.cells) | set(router.reserved)
+    pole_m = machines[POLE]
+    cands = []
+    for x in range(W - 1):
+        for y in range(H - 1):
+            cells = {(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)}
+            if cells & occupied:
+                continue
+            pp = place("pole", pole_m, {"x": x, "y": y, "rot": 0})
+            cov = set()
+            for r in pp.ranges:
+                rx, ry, rw, rh = r["rect"]
+                cov |= {(a, b) for a in range(rx, rx + rw) for b in range(ry, ry + rh)}
+            cands.append(((x, y), cells, cov))
+    left = list(need)
+    poles = []
+    taken = set()
+    while left:
+        best = None
+        for (x, y), cells, cov in cands:
+            if cells & taken:
+                continue
+            hit = [p for p in left if p.cells & cov]
+            if hit and (best is None or len(hit) > len(best[2])):
+                best = ((x, y), cells, hit)
+        if best is None:
+            raise LayoutError("전력 기둥을 놓을 자리가 없습니다")
+        poles.append({"x": best[0][0], "y": best[0][1]})
+        taken |= best[1]
+        left = [p for p in left if p not in best[2]]
+    return poles
+
+
+# ---------------------------------------------------------------------------
+# 조립
+# ---------------------------------------------------------------------------
+
+def layout_unit(insts, plans, machines, recipes, region, gx, gy, area=None, n_candidates=None, time_cap=300.0):
+    """단계 배정(ASAP/ALAP) × 단계 안 순서 후보를 실제로 배선해 보고 가장 나은 것을 고른다.
+    비용 = 브릿지 6 + 벨트·파이프 칸 수 + 면적 0.05.
+    후보 수는 줄 수에 따라 정한다(같은 입력이면 같은 결과). 큰 배치는 후보 하나에 몇 초씩 걸려 줄을 줄인다.
+    time_cap 은 비정상적으로 오래 걸릴 때만 끊는 안전장치."""
+    if n_candidates is None:
+        n_candidates = max(6, min(40, 600 // max(1, len(plans))))
+    top, side = 2, 1
+    blocked = set()
+    for b in (area or {}).get("blocked", []):
+        blocked |= {(x, y) for x in range(b["x"], b["x"] + b.get("w", 1)) for y in range(b["y"], b["y"] + b.get("h", 1))}
+    best, last_err = None, None
+    for mode in ("asap", "alap"):
+        t_mode = time.monotonic()
+        assign_stages(insts, plans, mode)
+        for rows in row_candidates(order_rows(insts, plans), n_candidates):
+            if time.monotonic() - t_mode > time_cap / 2:
+                break
+            for p in plans:
+                p.path, p.src_port, p.dst_port = [], None, None
+            w, h = place_rows(rows, machines, gx, gy, top, side)
+            W, H = max(w + side, 8), h + 3
+            if area:
+                if W > area["w"] or H > area["h"]:
+                    last_err = LayoutError(f"영역 {area['w']}×{area['h']}에 들어가지 않습니다(필요 {W}×{H} 이상)")
+                    continue
+                W, H = area["w"], area["h"]
+            try:
+                placed, router = route_all(insts, plans, machines, W, H, blocked)
+                poles = place_poles(insts, placed, router, machines, recipes, W, H)
+            except LayoutError as e:
+                last_err = e
+                continue
+            cost = 6 * len(router.bridges) + sum(len(p.path) for p in plans) + 0.05 * W * H
+            if best is None or cost < best[0]:
+                best = (cost, to_layout(insts, plans, poles, region, W, H, area, router))
+    if best is None:
+        raise last_err or LayoutError("배치 후보가 없습니다")
+    return best[1]
+
+
+def to_layout(insts, plans, poles, region, W, H, area, router):
+    ms = [{"uid": i.uid, "id": i.mid, "x": i.x, "y": i.y, "rot": i.rot, "recipe": i.recipe} for i in insts]
+    for k, c in enumerate(sorted(router.bridges)):
+        lane = router.bridge_lane(c)
+        ms.append({"uid": f"브릿지{k + 1}", "id": "log_connector" if lane == "belt" else "pipe_connector",
+                   "x": c[0], "y": c[1], "rot": 0})
+    belts, pipes = [], []
+    for p in plans:
+        d = {"id": p.id, "item": p.item, "path": [list(c) for c in p.path]}
+        if p.src == "ext":
+            d["from"], d["rate"] = "external", round(p.rate, 6)
+        if p.dst == "ext":
+            d["to"] = "external"
+        (belts if p.lane == "belt" else pipes).append(d)
+    out = {"region": region, "area": {"w": W, "h": H, "blocked": (area or {}).get("blocked", [])},
+           "machines": ms, "belts": belts, "pipes": pipes, "poles": poles}
+    return out
+
+
+def replicate(unit: dict, g: int, max_w: int | None = None) -> dict:
+    if g <= 1:
+        return unit
+    W, H = unit["area"]["w"], unit["area"]["h"]
+    per_row = max(1, (max_w // W) if max_w else g)
+    out = {k: v for k, v in unit.items() if k not in ("machines", "belts", "pipes", "poles", "area")}
+    out.update({"machines": [], "belts": [], "pipes": [], "poles": []})
+    for k in range(g):
+        ox, oy = (k % per_row) * W, (k // per_row) * H
+        tag = f"-{k + 1}"
+        for m in unit["machines"]:
+            out["machines"].append({**m, "uid": m["uid"] + tag, "x": m["x"] + ox, "y": m["y"] + oy})
+        for kind in ("belts", "pipes"):
+            for ln in unit[kind]:
+                out[kind].append({**ln, "id": ln["id"] + tag, "path": [[x + ox, y + oy] for x, y in ln["path"]]})
+        out["poles"] += [{"x": p["x"] + ox, "y": p["y"] + oy} for p in unit["poles"]]
+    rows = math.ceil(g / per_row)
+    out["area"] = {"w": W * min(g, per_row), "h": H * rows, "blocked": []}
+    return out
+
+
+def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
+    recipes_l, regions = D.load(data_dir)
+    recipes = {r["id"]: r for r in recipes_l}
+    machines = load_machines(data_dir)
+    region = req.get("region", "")
+    area = req.get("area")
+    insts, g = build_units(req, recipes, machines)
+    last_err = None
+    for gx, gy in ((2, 4), (3, 6), (4, 8), (5, 11), (6, 14)):
+        for i in insts:
+            i.x = i.y = 0
+        try:
+            plans = wiring(insts, machines)
+            unit_area = None if (area and g > 1) else area
+            unit = layout_unit(insts, plans, machines, recipes, region, gx, gy, unit_area)
+        except LayoutError as e:
+            last_err = e
+            continue
+        if req.get("power"):
+            unit["power"] = dict(req["power"])   # 단위 검증은 전체 공급 전력으로(전체 검증에서 다시 확인)
+        res = validate_layout(unit, data_dir)
+        if not res["ok"]:
+            last_err = LayoutError("; ".join(f"[{e['code']}] {e['msg']}" for e in res["errors"][:3]))
+            if {e["code"] for e in res["errors"]} <= NON_GEOMETRIC:
+                break    # 간격을 넓혀도 바뀌지 않는 오류
+            continue
+        lay = replicate(unit, g, area["w"] if area else None)
+        if req.get("name"):
+            lay["name"] = req["name"]
+        if req.get("power"):
+            lay["power"] = dict(req["power"])
+        res = validate_layout(lay, data_dir)
+        if area and (lay["area"]["w"] > area["w"] or lay["area"]["h"] > area["h"]):
+            last_err = LayoutError(f"복제한 배치({lay['area']['w']}×{lay['area']['h']})가 영역을 넘습니다")
+            continue
+        if res["ok"]:
+            if area:
+                lay["area"] = {"w": area["w"], "h": area["h"], "blocked": area.get("blocked", [])}
+                res = validate_layout(lay, data_dir)
+            info = {"unit_copies": g, "gap": (gx, gy), "machines": len(lay["machines"]),
+                    "belts": len(lay["belts"]), "pipes": len(lay["pipes"]), "poles": len(lay["poles"]),
+                    "warnings": [w["msg"] for w in res["warnings"]], "ok": res["ok"]}
+            return lay, info
+        last_err = LayoutError("; ".join(f"[{e['code']}] {e['msg']}" for e in res["errors"][:3]))
+    raise LayoutError(f"배치 실패: {last_err}")
+
+
+NON_GEOMETRIC = {"전력 부족", "처리량 초과", "품목 불일치", "미연결 입력", "미연결 출력", "열에너지 뱅크"}
+LAYOUT_SKIP = {"열에너지 뱅크", "정수 노드"}   # 1차 범위 밖(영역·뱅크·정수 노드)
+
+
+def request_from_rates(res: dict, region: str) -> tuple[dict, list]:
+    """rates --json 결과 → 배치 요청. 정수 대수가 있는 제작 레시피만. 반환: (요청, 뺀 항목)."""
+    ms, skipped = [], []
+    for s in res["stages"]:
+        if s.get("unit") != "대" or not s.get("count_int") or ":" not in s["id"]:
+            skipped.append(s["id"])
+            continue
+        if s.get("machine") in LAYOUT_SKIP or s.get("env"):
+            skipped.append(s["id"])
+            continue
+        ms.append({"recipe": s["id"], "count": int(s["count_int"]),
+                   "util": round(float(s["count"]) / int(s["count_int"]), 6)})
+    req = {"region": region, "machines": ms}
+    extra = float(res.get("power_generated") or 0) - float(res.get("power_base") or 0)
+    if extra > 1e-6:
+        # 열에너지 뱅크(배치 밖)가 내는 전력: 이 배치가 만드는 배터리를 태운다고 보고 외부 공급 전력으로 넣는다
+        req["power"] = {"extra": round(extra, 3), "note": "열에너지 뱅크(배치 밖) 발전분"}
+    return req, skipped
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="efcli draft", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("request", type=Path, help="배치 요청 JSON 또는 rates --json 결과(--from-rates)")
+    ap.add_argument("-o", "--out", type=Path)
+    ap.add_argument("--from-rates", action="store_true")
+    ap.add_argument("--region")
+    a = ap.parse_args(argv)
+    req = json.loads(a.request.read_text(encoding="utf-8"))
+    if a.from_rates:
+        req, skipped = request_from_rates(req, a.region or req.get("region", ""))
+        if skipped:
+            print(f"배치에서 뺀 항목(1차 범위 밖): {', '.join(skipped)}")
+    if a.region:
+        req["region"] = a.region
+    try:
+        lay, info = auto_layout(req)
+    except LayoutError as e:
+        print(f"배치 실패: {e}", file=sys.stderr)
+        return 1
+    out = a.out or a.request.with_name(a.request.stem + ".layout.json")
+    out.write_text(json.dumps(lay, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"배치 → {out}: 설비 {info['machines']}, 벨트 {info['belts']}, 파이프 {info['pipes']}, 기둥 {info['poles']}, "
+          f"단위 복제 {info['unit_copies']}, 영역 {lay['area']['w']}×{lay['area']['h']}, 검증 {'통과' if info['ok'] else '실패'}")
+    for w in info["warnings"]:
+        print(f"  - 경고: {w}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -69,6 +69,56 @@ class TestRules(unittest.TestCase):
         res = run(L)
         self.assertIn("처리량 초과", codes(res))
 
+    def test_belt_and_pipe_may_overlap(self):
+        # 재희 님 확인(2026-12-18): 벨트와 파이프는 같은 칸에 겹칠 수 있음. 파이프 분류기·합류기는 다리가 있어 안 됨
+        L = self.base("무릉")
+        L["belts"] = [{"id": "b", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                       "path": [[x, 5] for x in range(0, 10)]}]
+        L["pipes"] = [{"id": "p", "item": "청정수", "from": "external", "to": "external", "rate": 1,
+                       "path": [[5, y] for y in range(0, 10)]}]
+        self.assertNotIn("교차", codes(run(L)))
+        L["machines"] = [{"uid": "S", "id": "pipe_splitter", "x": 2, "y": 5}]
+        L["pipes"] = []
+        self.assertIn("겹침", codes(run(L)))
+
+    def test_pipe_over_any_belt_cell(self):
+        # 재희 님 확인(2026-12-18): 파이프는 벨트 칸 전부(분배기·합류기·브릿지·컨트롤 포트) 위로 지날 수 있음
+        L = self.base("무릉")
+        pipe = [{"id": "p", "item": "청정수", "from": "external", "to": "external", "rate": 1,
+                 "path": [[5, y] for y in range(0, 10)]}]
+        for mid in ("log_splitter", "log_converger", "log_admission"):
+            L["machines"] = [{"uid": "S", "id": mid, "x": 5, "y": 3}]
+            L["pipes"] = pipe
+            cs = codes(run(L))
+            self.assertNotIn("겹침", cs, mid)
+        # 벨트 브릿지 칸: 벨트 두 줄이 직각 교차하고 파이프도 지남
+        L["machines"] = [{"uid": "B", "id": "log_connector", "x": 5, "y": 5}]
+        L["belts"] = [{"id": "a", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                       "path": [[x, 5] for x in range(0, 10)]},
+                      {"id": "b", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                       "path": [[5, y] for y in range(0, 10)]}]
+        L["pipes"] = [{"id": "p", "item": "청정수", "from": "external", "to": "external", "rate": 1,
+                       "path": [[x, 5] for x in range(0, 10)]}]
+        cs = codes(run(L))
+        self.assertNotIn("브릿지 종류", cs)
+        self.assertNotIn("교차", cs)
+        # 반대(벨트가 파이프 브릿지 칸을 지남)는 안 됨(재희 님 확인 2026-12-18)
+        L["machines"] = [{"uid": "B", "id": "pipe_connector", "x": 5, "y": 5}]
+        L["belts"] = [L["belts"][0]]
+        L["pipes"] = [{"id": "p", "item": "청정수", "from": "external", "to": "external", "rate": 1,
+                       "path": [[x, 5] for x in range(0, 10)]},
+                      {"id": "q", "item": "청정수", "from": "external", "to": "external", "rate": 1,
+                       "path": [[5, y] for y in range(0, 10)]}]
+        self.assertIn("브릿지 종류", codes(run(L)))
+
+    def test_same_lane_still_needs_bridge(self):
+        L = self.base()
+        L["belts"] = [{"id": "a", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                       "path": [[x, 5] for x in range(0, 10)]},
+                      {"id": "b", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                       "path": [[5, y] for y in range(0, 10)]}]
+        self.assertIn("교차", codes(run(L)))
+
     def test_stacking(self):
         L = self.base("무릉")
         # rot180 영역 = 설비 x − 9, rot0 영역 = 설비 x + 9, rot270 영역 = 설비 y − 9 (같은 5×5 를 여러 방향에서 겹침)

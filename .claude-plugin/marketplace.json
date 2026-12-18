@@ -1,0 +1,14 @@
+{
+  "name": "endfield-aic",
+  "owner": {
+    "name": "jeong8652"
+  },
+  "description": "명일방주 엔드필드 공장 계획 플러그인 마켓플레이스",
+  "plugins": [
+    {
+      "name": "endfield-factory",
+      "source": "./",
+      "description": "명일방주 엔드필드 공장(AIC) 계획 도구(스킬 + MCP 서버)"
+    }
+  ]
+}

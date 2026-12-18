@@ -45,6 +45,8 @@ REGION_TAG = {"무릉": "武陵"}
 SPLITTERS = {"log_splitter", "pipe_splitter"}
 CONVERGERS = {"log_converger", "pipe_converger"}
 BRIDGES = {"log_connector", "pipe_connector"}
+# 파이프가 위로 지나갈 수 있는 벨트 물류 설비(분배기·합류기·브릿지·컨트롤 포트). 재희 님 확인 2026-12-18: "벨트 칸 전부 됨"
+PIPE_OVER = {"log_splitter", "log_converger", "log_connector", "log_admission"}
 ADMISSIONS = {"log_admission", "pipe_admission"}
 LOGISTIC_NODES = SPLITTERS | CONVERGERS | ADMISSIONS
 SPAWNERS = {"magic_spawner_1", "magic_spawner_2"}
@@ -74,10 +76,13 @@ class Issue:
     code: str
     msg: str
     where: str = ""
+    cells: list = field(default_factory=list)   # 문제 칸 [(x, y)]
+    hint: str = ""                               # 고치는 방법(배치안을 고치는 AI·사람용)
 
     def text(self):
         tag = "오류" if self.level == "error" else "경고"
-        return f"[{tag}] {self.code}: {self.msg}" + (f" ({self.where})" if self.where else "")
+        t = f"[{tag}] {self.code}: {self.msg}" + (f" ({self.where})" if self.where else "")
+        return t + (f"\n      → {self.hint}" if self.hint else "")
 
 
 @dataclass
@@ -128,6 +133,18 @@ def rect_cells(r):
     return {(i, j) for i in range(x, x + w) for j in range(y, y + h)}
 
 
+UPKEEP_GROUP = "consume_input"   # 상시 소모(upkeep)를 받는 포트 묶음(IP 정의 이름). 예: 전환기의 식양 기체 6 PPM
+
+
+def upkeep_key(item: str) -> str:
+    """상시 소모 입력은 같은 품목의 일반 입력·출력과 따로 센다(전용 포트로만 받음)."""
+    return f"유지:{item}"
+
+
+def has_upkeep_port(m: dict) -> bool:
+    return any(p.get("group") == UPKEEP_GROUP for p in m["ports"])
+
+
 def place(uid, m, spec) -> Placed:
     rot = int(spec.get("rot", 0))
     x0, y0 = int(spec["x"]), int(spec["y"])
@@ -171,11 +188,11 @@ class Validator:
         self.report: dict = {}
 
     # -- 공통 ------------------------------------------------------------
-    def err(self, code, msg, where=""):
-        self.issues.append(Issue("error", code, msg, where))
+    def err(self, code, msg, where="", cells=(), hint=""):
+        self.issues.append(Issue("error", code, msg, where, [list(c) for c in cells], hint))
 
-    def warn(self, code, msg, where=""):
-        self.issues.append(Issue("warn", code, msg, where))
+    def warn(self, code, msg, where="", cells=(), hint=""):
+        self.issues.append(Issue("warn", code, msg, where, [list(c) for c in cells], hint))
 
     def run(self) -> dict:
         self._place()
@@ -186,10 +203,11 @@ class Validator:
         self._power()
         self._environments()
         self._region()
+        self._score()
         errors = [i for i in self.issues if i.level == "error"]
         return {"ok": not errors, "errors": [i.__dict__ for i in errors],
                 "warnings": [i.__dict__ for i in self.issues if i.level == "warn"],
-                "report": self.report}
+                "score": self.report.get("score"), "report": self.report}
 
     # -- 1. 배치 ------------------------------------------------------------
     def _place(self):
@@ -223,14 +241,16 @@ class Validator:
         for p in self.placed.values():
             for c in p.cells:
                 if W is not None and not (0 <= c[0] < W and 0 <= c[1] < H):
-                    self.err("영역 밖", f"{self._name(p)} 칸 {c}가 영역({W}×{H}) 밖입니다", p.uid)
+                    self.err("영역 밖", f"{self._name(p)} 칸 {c}가 영역({W}×{H}) 밖입니다", p.uid, [c],
+                             "설비를 영역 안으로 옮기거나 area 를 넓히세요")
                     break
             for c in p.cells & blocked:
                 self.err("막힌 칸", f"{self._name(p)}가 막힌 칸 {c}에 놓였습니다", p.uid)
                 break
             for c in p.cells:
                 if c in occ:
-                    self.err("겹침", f"{self._name(p)}와 {self._name(occ[c])}가 칸 {c}에서 겹칩니다", p.uid)
+                    self.err("겹침", f"{self._name(p)}와 {self._name(occ[c])}가 칸 {c}에서 겹칩니다", p.uid, [c],
+                             f"{self._name(p)}의 차지 칸 {self._rect(p)}과 {self._name(occ[c])}의 {self._rect(occ[c])}이 겹치지 않게 옮기세요")
                     break
                 occ[c] = p
         self.occ = occ
@@ -248,7 +268,8 @@ class Validator:
                     continue
                 for a, b in zip(path, path[1:]):
                     if abs(a[0] - b[0]) + abs(a[1] - b[1]) != 1:
-                        self.err("끊긴 벨트", f"{lid}의 {a} → {b}가 이웃 칸이 아닙니다", lid)
+                        self.err("끊긴 벨트", f"{lid}의 {a} → {b}가 이웃 칸이 아닙니다", lid, [a, b],
+                                 "path 는 상하좌우로 한 칸씩 이어진 칸 목록이어야 합니다(efcli route 로 경로를 받을 수 있음)")
                 if len(set(path)) != len(path):
                     self.err("경로 중복 칸", f"{lid}가 같은 칸을 두 번 지납니다", lid)
                 for c in path:
@@ -259,31 +280,43 @@ class Validator:
                         self.err("막힌 칸", f"{lid}가 막힌 칸 {c}를 지납니다", lid)
                         break
                     holder = occ.get(c)
+                    if holder and lane == "pipe" and holder.m["id"] in PIPE_OVER:
+                        holder = None  # 파이프는 벨트 물류 설비 위를 지날 수 있다
                     if holder and holder.m["id"] not in BRIDGES:
-                        self.err("겹침", f"{lid}가 {self._name(holder)}의 칸 {c}를 지납니다", lid)
+                        extra = (" (파이프 분류기·합류기는 다리가 있어 벨트와도 겹칠 수 없음)"
+                                 if holder.m["id"] in {"pipe_splitter", "pipe_converger"} else "")
+                        self.err("겹침", f"{lid}가 {self._name(holder)}의 칸 {c}를 지납니다{extra}", lid, [c],
+                                 f"{self._name(holder)}(차지 칸 {self._rect(holder)})를 돌아가게 경로를 바꾸세요")
                         break
                     if holder and holder.m["id"] in BRIDGES and holder.m["ports"][0]["lane"] != lane:
                         self.err("브릿지 종류", f"{lid}({lane})가 {self._name(holder)}를 지납니다", lid)
                     lane_occ.setdefault(c, []).append((line, path.index(c)))
-        for c, users in lane_occ.items():
-            if len(users) < 2:
-                continue
-            holder = occ.get(c)
-            names = ", ".join(u[0]["id"] for u in users)
-            if not holder or holder.m["id"] not in BRIDGES:
-                self.err("교차", f"칸 {c}: {names} 겹침. 교차는 물류 브릿지에서만 가능합니다", names)
-                continue
-            if len(users) > 2:
-                self.err("교차", f"브릿지 칸 {c}에 3개 이상이 지납니다: {names}", names)
-                continue
-            dirs = []
-            for line, i in users:
-                p = line["path"]
-                nb = p[i - 1] if i > 0 else p[i + 1] if i + 1 < len(p) else None
-                dirs.append("x" if nb and nb[1] == c[1] else "y")
-            if dirs[0] == dirs[1]:
-                self.err("교차", f"브릿지 칸 {c}: {names} 직각 교차가 아닙니다", names)
+        for c, all_users in lane_occ.items():
+            # 벨트와 파이프는 같은 칸에 겹칠 수 있다(재희 님 확인 2026-12-18). 같은 종류끼리만 교차 규칙을 본다.
+            for lane in ("belt", "pipe"):
+                users = [u for u in all_users if u[0]["lane"] == lane]
+                if len(users) >= 2:
+                    self._check_cross(c, users, occ)
         self.lane_occ = lane_occ
+
+    def _check_cross(self, c, users, occ):
+        holder = occ.get(c)
+        names = ", ".join(u[0]["id"] for u in users)
+        if not holder or holder.m["id"] not in BRIDGES:
+            self.err("교차", f"칸 {c}: {names} 겹침. 같은 종류끼리의 교차는 물류 브릿지에서만 가능합니다", names, [c],
+                     "같은 종류(벨트끼리·파이프끼리)가 직각으로 곧게 지나면 그 칸에 브릿지(log_connector / pipe_connector)를 "
+                     "두고, 아니면 한 줄을 돌아가게 하세요. 벨트와 파이프는 서로 겹쳐 지나도 됩니다")
+            return
+        if len(users) > 2:
+            self.err("교차", f"브릿지 칸 {c}에 3개 이상이 지납니다: {names}", names, [c])
+            return
+        dirs = []
+        for line, i in users:
+            p = line["path"]
+            nb = p[i - 1] if i > 0 else p[i + 1] if i + 1 < len(p) else None
+            dirs.append("x" if nb and nb[1] == c[1] else "y")
+        if dirs[0] == dirs[1]:
+            self.err("교차", f"브릿지 칸 {c}: {names} 직각 교차가 아닙니다", names, [c])
 
     # -- 레시피 ------------------------------------------------------------
     def _recipes(self):
@@ -359,7 +392,8 @@ class Validator:
                 other = self._opposite_port(cell, want)
                 hint = f" (방향 반대: {other})" if other else ""
                 self.err("끝점 미연결", f"{ln['id']}의 {'시작' if want == 'output' else '끝'} 칸 {cell}: {what} 포트에 닿지 않습니다"
-                         f"{hint}. 외부 공급/반출이면 \"{'from' if want == 'output' else 'to'}\": \"external\"", ln["id"])
+                         f"{hint}. 외부 공급/반출이면 \"{'from' if want == 'output' else 'to'}\": \"external\"", ln["id"],
+                         [cell], self._near_port_hint(cell, want, ln["lane"], ln.get("item")))
             return None
         for p, k in cands:
             if (p.uid, k) not in self.port_used:
@@ -368,6 +402,35 @@ class Validator:
         p, k = cands[0]
         self.err("포트 중복 연결", f"{self._name(p)}의 포트 {p.ports[k]['cell']}{p.ports[k]['face']}에 두 줄 이상이 연결됨", ln["id"])
         return None
+
+    def _rect(self, p):
+        return f"x {p.x}~{p.x + p.w - 1}, y {p.y}~{p.y + p.h - 1}"
+
+    def _near_port_hint(self, cell, want, lane, item=None):
+        """가장 가까운 같은 종류·방향 포트의 '바깥 칸'(줄의 시작/끝이 놓여야 할 칸).
+        그 품목을 쓰는(입력) / 내는(출력) 설비의 빈 포트를 먼저 고른다."""
+        cands = []
+        for p in self.placed.values():
+            ios = {io["item"] for r in p.recipes for io in (r["inputs"] if want == "input" else r["outputs"])}
+            for k, port in enumerate(p.ports):
+                if port["dir"] == want and port["lane"] == lane:
+                    oc = port["out_cell"]
+                    rank = (0 if item and item in ios else 1) + (0 if (p.uid, k) not in self.port_used else 2)
+                    cands.append((rank, abs(oc[0] - cell[0]) + abs(oc[1] - cell[1]), p, port))
+        if not cands:
+            return ""
+        cands.sort(key=lambda t: (t[0], t[1]))
+        _, d, p, port = cands[0]
+        side = "시작" if want == "output" else "끝"
+        head = {"N": "북", "S": "남", "E": "동", "W": "서"}[port["face"] if want == "output" else OPP[port["face"]]]
+        return (f"가장 가까운 {('출력' if want == 'output' else '입력')} 포트: {self._name(p)}의 {port['cell']} {port['face']}면 → "
+                f"줄의 {side} 칸을 {port['out_cell']}로({d}칸 차이), 그 칸에서 {head}쪽으로 "
+                f"{'나가야' if want == 'output' else '들어와야'} 합니다")
+
+    def _free_ports(self, p, lane, want):
+        used = {k for (u, k) in self.port_used if u == p.uid}
+        return [port["out_cell"] for k, port in enumerate(p.ports)
+                if k not in used and port["lane"] == lane and port["dir"] == want]
 
     def _opposite_port(self, cell, want):
         for p in self.placed.values():
@@ -389,7 +452,8 @@ class Validator:
             for io in r["outputs"]:
                 net[io["item"]] = net.get(io["item"], 0) + io["qty"] * 60 / t * io.get("prob", 1.0)
             for u in (r.get("rules") or {}).get("upkeep", []) or []:
-                net[u["item"]] = net.get(u["item"], 0) - u["ppm"]
+                key = upkeep_key(u["item"]) if has_upkeep_port(p.m) else u["item"]
+                net[key] = net.get(key, 0) - u["ppm"]
         if p.m["id"] == BANK and p.spec.get("item"):
             net[p.spec["item"]] = -60 / BANK_BURN_S
         return {k: v for k, v in net.items() if abs(v) > 1e-9}
@@ -419,7 +483,11 @@ class Validator:
                 got_out[ln["item"]] = got_out.get(ln["item"], 0) + 1
             for it in outs:
                 if it not in got_out and not (p.m["id"] in self._auto_out_ids()):
-                    self.err("미연결 출력", f"{self._name(p)}의 출력 '{it}': 받는 벨트/파이프가 없습니다. 출력이 막히면 설비가 멈춥니다", p.uid)
+                    lane = "belt" if D.phase(it) == "solid" else "pipe"
+                    free = self._free_ports(p, lane, "output")
+                    self.err("미연결 출력", f"{self._name(p)}의 출력 '{it}': 받는 벨트/파이프가 없습니다. 출력이 막히면 설비가 멈춥니다", p.uid,
+                             free, f"빈 {('벨트' if lane == 'belt' else '파이프')} 출력 포트 바깥 칸 {free}에서 시작하는 줄을 두세요"
+                             f"(다른 설비로 가거나 \"to\": \"external\")")
             got_in = {}
             for ln in by_dst.get(p.uid, []):
                 it = self._arrive_item(ln)
@@ -428,8 +496,31 @@ class Validator:
                 got_in[it] = got_in.get(it, 0) + 1
             for it in ins:
                 if it not in got_in:
-                    self.err("미연결 입력", f"{self._name(p)}의 입력 '{it}': 연결된 벨트/파이프가 없습니다", p.uid)
+                    base = it[len(upkeep_key("")):] if it.startswith(upkeep_key("")) else it
+                    lane = "belt" if D.phase(base) == "solid" else "pipe"
+                    free = [port["out_cell"] for k, port in enumerate(p.ports)
+                            if (p.uid, k) not in self.port_used and port["lane"] == lane and port["dir"] == "input"
+                            and (port.get("group") == UPKEEP_GROUP) == (base != it)]
+                    self.err("미연결 입력", f"{self._name(p)}의 입력 '{it}': 연결된 벨트/파이프가 없습니다", p.uid,
+                             free, f"'{base}' 줄의 끝 칸을 빈 입력 포트 바깥 칸 {free} 중 하나로"
+                             + (" (상시 소모 전용 포트)" if base != it else ""))
         self._propagate(lines)
+
+    def _absorbed(self, ln, cap):
+        """용량을 넘는 공급이 받는 설비의 소비로 다 흡수되는가(넘는 몫은 역압으로 멈춤).
+        받는 설비가 그 품목을 받는 줄들의 용량 합 안에서 다 쓸 수 있으면 True.
+        외부 공급 줄(지정한 공급량 자체가 용량을 넘음)과 외부 반출 줄은 False."""
+        dst = ln.get("dst")
+        if not isinstance(dst, tuple) or not isinstance(ln.get("src"), tuple):
+            return False
+        p = dst[0]
+        it = self._arrive_item(ln)
+        need = -self._net(p).get(it, 0.0)
+        if need <= 0:
+            return False
+        into = sum(cap[o["id"]] * self._conv_rate(o, it) for o in self.by_dst.get(p.uid, [])
+                   if self._arrive_item(o) == it)
+        return need <= into + 1e-6
 
     def _auto_out_ids(self):
         # 채굴기: 지역창고로 자동 이송(포트 없음)
@@ -437,7 +528,13 @@ class Validator:
 
     def _arrive_item(self, ln):
         conv = ln.get("converted")
-        return conv["to"] if conv and conv["rate"] > 0 else ln["item"]
+        it = conv["to"] if conv and conv["rate"] > 0 else ln["item"]
+        dst = ln.get("dst")
+        if isinstance(dst, tuple) and dst[0].ports[dst[1]].get("group") == UPKEEP_GROUP:
+            p = dst[0]
+            if any(u["item"] == it for r in p.recipes for u in (r.get("rules") or {}).get("upkeep", []) or []):
+                return upkeep_key(it)
+        return it
 
     def _propagate(self, lines):
         """흐름 계산(고정점 반복): 설비 가동률 = 입력 공급/수요의 최솟값(최대 1)."""
@@ -478,8 +575,14 @@ class Validator:
         for ln in lines:
             c = cap[ln["id"]]
             off = ln.get("offered", 0)
-            if off > c + 1e-6:
-                self.err("처리량 초과", f"{ln['id']}({ln['item']}) 공급 {fmt(off)} PPM > {'벨트' if ln['lane'] == 'belt' else '파이프'} {fmt(c)} PPM", ln["id"])
+            if off > c + 1e-6 and self._absorbed(ln, cap):
+                self.warn("벨트 포화" if ln["lane"] == "belt" else "파이프 포화",
+                          f"{ln['id']}({ln['item']}) 앞 설비가 최대 {fmt(off)} PPM까지 낼 수 있으나 "
+                          f"{'벨트' if ln['lane'] == 'belt' else '파이프'} {fmt(c)} PPM에 막힙니다. "
+                          f"받는 설비의 소비가 그보다 적어 앞 설비가 느려질 뿐 계획 처리량에는 영향이 없습니다", ln["id"])
+            elif off > c + 1e-6:
+                self.err("처리량 초과", f"{ln['id']}({ln['item']}) 공급 {fmt(off)} PPM > {'벨트' if ln['lane'] == 'belt' else '파이프'} {fmt(c)} PPM", ln["id"],
+                         [], f"{math.ceil(off / c - 1e-9)}줄 이상으로 나누세요(설비는 같은 품목을 연결된 출력 줄에 똑같이 나눔)")
             rows.append({"id": ln["id"], "item": ln["item"], "lane": ln["lane"], "ppm": flow[ln["id"]], "cap": c,
                          "len": len(ln["path"]), "converted": ln.get("converted")})
         # 정체(출력이 소비보다 많음): 받는 설비의 수요 대비
@@ -493,7 +596,15 @@ class Validator:
                 if into > -v + 1e-6:
                     self.warn("정체", f"{self._name(p)}에 {it} {fmt(into)} PPM이 들어오지만 소비는 {fmt(-v)} PPM입니다. 앞 설비가 막혀 느려집니다", p.uid)
             if net and any(v < 0 for v in net.values()) and util[p.uid] < 1 - 1e-6:
-                self.warn("입력 부족", f"{self._name(p)} 가동률 {util[p.uid] * 100:.0f}%(입력 부족)", p.uid)
+                short = []
+                for it, v in net.items():
+                    if v >= 0:
+                        continue
+                    into = sum(flow[ln["id"]] * self._conv_rate(ln, it) for ln in self.by_dst.get(p.uid, [])
+                               if self._arrive_item(ln) == it)
+                    if into < -v - 1e-6:
+                        short.append(f"{it} {fmt(into)}/{fmt(-v)}")
+                self.warn("입력 부족", f"{self._name(p)} 가동률 {util[p.uid] * 100:.0f}%(입력 부족: {', '.join(short)} PPM)", p.uid)
         self.report["lines"] = rows
         self.report["machines"] = [
             {"uid": p.uid, "id": p.m["id"], "name": self._name(p), "x": p.x, "y": p.y, "rot": p.rot, "w": p.w, "h": p.h,
@@ -639,7 +750,9 @@ class Validator:
                 continue
             demand += pw * (1.0 if p.spec.get("always_on", True) else self.util.get(p.uid, 1.0))
             if not p.cells & covered:
-                self.err("전력 미연결", f"{self._name(p)}({fmt(pw)})가 전력 기둥 범위 밖입니다", p.uid)
+                self.err("전력 미연결", f"{self._name(p)}({fmt(pw)})가 전력 기둥 범위 밖입니다", p.uid, [],
+                         f"전력 기둥(2×2)은 자기 왼쪽 위 칸 (x, y) 기준 x-5~x+6, y-5~y+6 을 덮습니다. "
+                         f"{self._name(p)}(차지 칸 {self._rect(p)})의 한 칸이라도 들어가게 기둥을 두세요(efcli poles 로 자동 제안)")
         gen = float(self.L.get("power", {}).get("base", BASE_POWER)) + float(self.L.get("power", {}).get("extra", 0))
         banks = []
         for p in self.placed.values():
@@ -686,6 +799,60 @@ class Validator:
                 self.err("채취 상한", f"{it} {fmt(v)} PPM > {self.region} 상한 {fmt(cap)} PPM")
         self.report["extraction"] = rows
 
+    # -- 점수 ----------------------------------------------------------------
+    SCORE_WEIGHTS = {"area": 1.0, "belt_cells": 1.0, "pipe_cells": 1.0, "bridges": 6.0, "poles": 4.0,
+                     "target_shortfall_ppm": 100.0}
+
+    def _score(self):
+        """배치안 비교용 점수. 오류 0 이 먼저이고, 그다음 cost 가 낮을수록 좋다.
+        cost = 사용 면적(모든 설비·줄·기둥을 감싸는 사각형) + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥
+               + 100×목표 미달 PPM(layout 에 "targets" 가 있을 때)."""
+        cells = set()
+        for p in self.placed.values():
+            cells |= p.cells
+        belt = pipe = 0
+        for ln in self.lines:
+            cells |= set(ln["path"])
+            if ln["lane"] == "belt":
+                belt += len(ln["path"])
+            else:
+                pipe += len(ln["path"])
+        if cells:
+            xs, ys = [c[0] for c in cells], [c[1] for c in cells]
+            bbox = {"x": min(xs), "y": min(ys), "w": max(xs) - min(xs) + 1, "h": max(ys) - min(ys) + 1}
+        else:
+            bbox = {"x": 0, "y": 0, "w": 0, "h": 0}
+        flow = getattr(self, "flow", {})
+        out_ext, in_ext = {}, {}
+        for ln in self.lines:
+            f = flow.get(ln["id"], 0.0)
+            if ln.get("dst") == "external":
+                out_ext[ln["item"]] = out_ext.get(ln["item"], 0.0) + f
+            if ln.get("src") == "external":
+                in_ext[ln["item"]] = in_ext.get(ln["item"], 0.0) + f
+        targets = self.L.get("targets") or {}
+        shortfall = {it: max(0.0, float(v) - out_ext.get(it, 0.0)) for it, v in targets.items()}
+        bridges = sum(1 for p in self.placed.values() if p.m["id"] in BRIDGES)
+        poles = sum(1 for p in self.placed.values() if p.m["id"] == POLE)
+        machines = sum(1 for p in self.placed.values() if p.m["id"] not in BRIDGES and p.m["id"] != POLE)
+        pw = self.report.get("power") or {}
+        parts = {"area": bbox["w"] * bbox["h"], "belt_cells": belt, "pipe_cells": pipe, "bridges": bridges,
+                 "poles": poles, "target_shortfall_ppm": sum(shortfall.values())}
+        cost = sum(self.SCORE_WEIGHTS[k] * v for k, v in parts.items())
+        utils = [u for uid, u in getattr(self, "util", {}).items()
+                 if self.placed.get(uid) and self.placed[uid].recipes]
+        self.report["score"] = {
+            "errors": sum(1 for i in self.issues if i.level == "error"),
+            "warnings": sum(1 for i in self.issues if i.level == "warn"),
+            "cost": round(cost, 2), "parts": parts, "weights": dict(self.SCORE_WEIGHTS),
+            "bbox": bbox, "machines": machines,
+            "outputs_ppm": {k: round(v, 4) for k, v in sorted(out_ext.items())},
+            "inputs_ppm": {k: round(v, 4) for k, v in sorted(in_ext.items())},
+            "targets_ppm": targets, "shortfall_ppm": {k: round(v, 4) for k, v in shortfall.items() if v > 1e-6},
+            "min_util": round(min(utils), 4) if utils else None,
+            "power_margin": round(pw.get("generated", 0) - pw.get("demand", 0), 3) if pw else None,
+        }
+
     # -- 기타 ----------------------------------------------------------------
     def _name(self, p):
         n = (p.m.get("name_ko") or [p.m.get("name_en") or p.m["id"]])[0]
@@ -710,6 +877,16 @@ def render_text(res: dict) -> str:
         for i in res["warnings"]:
             L.append("  " + Issue(**i).text())
     rep = res["report"]
+    sc = res.get("score")
+    if sc:
+        p = sc["parts"]
+        L.append(f"점수 cost {fmt(sc['cost'])} (낮을수록 좋음): 면적 {sc['bbox']['w']}×{sc['bbox']['h']}={p['area']}, "
+                 f"벨트 {p['belt_cells']}칸, 파이프 {p['pipe_cells']}칸, 브릿지 {p['bridges']}, 기둥 {p['poles']}"
+                 + (f", 목표 미달 {fmt(p['target_shortfall_ppm'])} PPM" if p["target_shortfall_ppm"] else ""))
+        if sc["outputs_ppm"]:
+            L.append("  외부 반출: " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["outputs_ppm"].items()))
+        if sc["inputs_ppm"]:
+            L.append("  외부 공급: " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["inputs_ppm"].items()))
     if rep.get("power"):
         pw = rep["power"]
         L.append(f"전력: 소비 {fmt(pw['demand'])} / 발전 {fmt(pw['generated'])}")

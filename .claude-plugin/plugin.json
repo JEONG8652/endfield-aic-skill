@@ -1,0 +1,30 @@
+{
+  "name": "endfield-factory",
+  "version": "0.2.0",
+  "description": "명일방주 엔드필드 공장(AIC) 계획 도구: 비율 계산(rates), 배치 검증·점수(validate), 포트·경로·전력 기둥 도우미(ports/route/poles), 자동 초안(draft), 건설 안내서(guide)",
+  "author": {
+    "name": "jeong8652"
+  },
+  "repository": "https://github.com/jeong8652/endfield-aic-skill",
+  "license": "MIT",
+  "keywords": [
+    "arknights-endfield",
+    "factory",
+    "aic",
+    "planner"
+  ],
+  "skills": "./skill/",
+  "mcpServers": {
+    "endfield": {
+      "command": "python3",
+      "args": [
+        "-m",
+        "endfield_factory.mcp_server"
+      ],
+      "env": {
+        "PYTHONPATH": "${CLAUDE_PLUGIN_ROOT}/src",
+        "PYTHONIOENCODING": "utf-8"
+      }
+    }
+  }
+}
