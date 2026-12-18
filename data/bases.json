@@ -8,7 +8,7 @@
    "AK": "anak1st/endfield-aic docs/game/04-regions.md (커밋 6398074, 2026-12-18)"
   },
   "checked": "2026-12-18: 두 출처의 크기·테두리 값이 모두 같음",
-  "name_ko": "무릉 거점의 한국어 이름(name_ko)은 이 작업 채널의 조사 결과. 4번 협곡 거점의 한국어 이름은 아직 확인하지 못해 null.",
+  "name_ko": "무릉 거점의 한국어 이름은 이 작업 채널의 조사 결과. 4번 협곡 거점의 한국어 이름 4개는 재희 님이 알려 줌(2026-12-18). 어느 이름이 어느 거점인지는 뜻으로 짝지은 추정: 통합핵심구역=协议核心区(주 거점), 기초건설주둔지=基建前站, 임시대피소=难民暂居处, 건설계획구역=重建指挥部(남은 하나).",
   "access_line": "access_line 의 무릉 값은 AK 문서 '自建源桩(≤N) + 基段(≤M)'을 옮긴 것(용어의 게임 내 한국어 표기는 미확인).",
   "warehouse_line": "4번 협곡: 창고 입출력 라인은 테두리에만 있음(faces 쪽 경계 밖, cells 칸 차지). 무릉: 부지 안 어디든 직접 설치. 재희 님 확인 2026-12-18"
  },
@@ -19,7 +19,7 @@
    "zone_zh": "枢纽区",
    "site_zh": "协议核心区",
    "name_en": "Valley IV Protocol Core",
-   "name_ko": null,
+   "name_ko": "통합핵심구역",
    "role": "main",
    "size": {
     "w": 70,
@@ -58,7 +58,8 @@
      }
     ],
     "note": "테두리에 기본 설치. 칸은 IP builtinEntities(log_hongs_bus 4×8, 원천 4×4) 위치에서 계산"
-   }
+   },
+   "name_ko_pairing": "추정(확인 필요)"
   },
   {
    "region": "4번 협곡",
@@ -66,7 +67,7 @@
    "zone_zh": "谷地通道",
    "site_zh": "难民暂居处",
    "name_en": "Refugee Camp",
-   "name_ko": null,
+   "name_ko": "임시대피소",
    "role": "sub",
    "size": {
     "w": 40,
@@ -92,7 +93,8 @@
      }
     ],
     "note": "테두리에 기본 설치. 칸은 IP builtinEntities(log_hongs_bus 4×8, 원천 4×4) 위치에서 계산"
-   }
+   },
+   "name_ko_pairing": "추정(확인 필요)"
   },
   {
    "region": "4번 협곡",
@@ -100,7 +102,7 @@
    "zone_zh": "源石研究园",
    "site_zh": "基建前站",
    "name_en": "Infra-Station",
-   "name_ko": null,
+   "name_ko": "기초건설주둔지",
    "role": "sub",
    "size": {
     "w": 40,
@@ -126,7 +128,8 @@
      }
     ],
     "note": "테두리에 기본 설치. 칸은 IP builtinEntities(log_hongs_bus 4×8, 원천 4×4) 위치에서 계산"
-   }
+   },
+   "name_ko_pairing": "추정(확인 필요)"
   },
   {
    "region": "4번 협곡",
@@ -134,7 +137,7 @@
    "zone_zh": "供能高地",
    "site_zh": "重建指挥部",
    "name_en": "Reconstruction HQ",
-   "name_ko": null,
+   "name_ko": "건설계획구역",
    "role": "sub",
    "size": {
     "w": 40,
@@ -160,7 +163,8 @@
      }
     ],
     "note": "테두리에 기본 설치. 칸은 IP builtinEntities(log_hongs_bus 4×8, 원천 4×4) 위치에서 계산"
-   }
+   },
+   "name_ko_pairing": "추정(확인 필요)"
   },
   {
    "region": "무릉",
