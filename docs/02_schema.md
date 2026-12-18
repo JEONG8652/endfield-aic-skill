@@ -39,15 +39,37 @@
 ```
 표에 없는 자원 = 0. 단, `unlimited` 목록의 액체류(양수기 채취 대상)는 **상한 없음**(2026-12-18 확인)으로 검사하지 않습니다.
 
-## data/machines.json (후속, `import_industrialplanner.py`)
-명세 초안에서 바꾼 점:
-- `area`: `{side, size, mode}` 대신 **`rects: [{x, y, w, h}]`**(회전 0 기준 설비 원점 상대 좌표). IP 기준 명회로 영역은 설비에 붙어 있지 않고 4칸 떨어져 있어(`x=9`) 방향만으로 위치를 나타낼 수 없습니다. 분화 명회로는 영역 2개라 배열로 둡니다. `mode`(명/회)는 배치(layout) 쪽 속성으로 옮깁니다.
-- `ports[].pos = [x, y]` + `face`(N/E/S/W, 포트가 바라보는 변) — IP와 같은 방식. 명세의 `side+offset`은 여기서 계산 가능합니다.
-- `upkeep`, `slots`, `max_count`를 설비 속성으로 둡니다(원본 레시피 비고에서 옮김).
-- `name_ko`는 원본 설비 이름(예: `정련로(액체)`)과 1:N 대응(`furnance_1_liquid` 등) 표를 `names.json`에 둡니다.
+## data/machines.json (`tools/import_industrialplanner.py`로 생성)
+IP의 `ENTITY_DEFINITIONS`를 `npx tsx`로 덤프해 옮깁니다. 비공개 저장소에서 개인용으로만 씁니다(IP MIT 라이선스, 명세 §5).
+
+설비 항목 필드
+- `id`: IP 설비 id
+- `name_ko`: 원본 md 설비 이름 목록(지역 변형 1:N)
+- `name_en`, `name_zh`
+- `w`, `h`, `power`
+- `ports[]`: `{pos:[x,y], face:N|E|S|W, dir:input|output, lane:belt|pipe, group}`
+- `ranges[]`: `{id, kind:power|gas|env|irrigation, rects:[{x,y,w,h}], coverage, overlap?}`
+- `variant_of`, `variant`: IP 포트 변형(액체/기체 포트판)
+- `region_tags`: `武陵` = 무릉 전용
+- `verified`: `{in_game, date}`
+
+명세 초안에서 바꾼 점
+- `area`: `{side, size, mode}` 대신 `ranges[].rects`(회전 0 기준, 설비 원점 상대 좌표)로 둡니다.
+  - IP 기준 명회로 영역은 설비에 붙어 있지 않고 4칸 떨어져 있어서(`x=9`), 방향만으로는 위치를 나타낼 수 없습니다.
+  - `mode`(명/회)는 배치(layout) 쪽 속성으로 옮겼습니다.
+- `ports[].pos + face`: 명세의 `side + offset`보다 회전 계산이 단순합니다.
+- `names.json`은 따로 두지 않았습니다. `name_ko`, `name_en`, `name_zh`를 설비 항목에 함께 둡니다.
+
+대응 결과와 §6 게임 확인 표는 `docs/machines_report.md`에 있습니다.
+
+## layout.json
+`skill/endfield-factory/reference/layout.md` 참고. 명세 §2에서 추가한 필드는 다음과 같습니다.
+- 명회로 `mode`
+- 기체 분산기 `gas`
+- 열에너지 뱅크 `item`
+- 컨트롤 포트 `rate`
+- 벨트 `from`/`to: "external"` + `rate`
+- `power.base` / `power.extra`
 
 ## data/logistics.json (후속)
 벨트 30/분, 파이프 120/분, 분류기·합류기 2/3갈래 시간, 컨트롤 포트(6~120, 6 단위), 브릿지 — `recipes.json`의 `logistics` 레코드에서 생성.
-
-## layout.json
-명세 §2 그대로(region, area{w,h,blocked}, machines[{uid,id,x,y,rot,recipe, mode?}], belts, pipes, poles). 명회로는 `mode: ["ming"|"hui", ...]`(영역별)를 추가합니다.

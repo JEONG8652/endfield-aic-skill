@@ -1,20 +1,32 @@
-"""efcli: 엔드필드 공장 도구 진입점. 1단계는 rates 만 제공한다(validate·render 는 후속)."""
+"""efcli: 엔드필드 공장 도구 진입점.
+
+  efcli rates    목표 PPM → 설비 대수·유량·전력·지역 상한 (python -m endfield_factory.cli rates --help)
+  efcli validate layout.json         배치 검증(오류가 있으면 종료 코드 1)
+  efcli render   layout.json [-o 접두어]  SVG·좌표표·건설 순서
+"""
 from __future__ import annotations
 
 import sys
+
+COMMANDS = ("rates", "validate", "render")
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] in ("-h", "--help"):
-        print("사용: efcli rates [옵션]   (python -m endfield_factory.cli rates --help)")
+        print(__doc__)
         return 0
     cmd, rest = argv[0], argv[1:]
     if cmd == "rates":
-        from .rates import main as rates_main
-        return rates_main(rest)
-    print(f"알 수 없는 명령: {cmd} (지원: rates)", file=sys.stderr)
-    return 2
+        from .rates import main as m
+    elif cmd == "validate":
+        from .validate import main as m
+    elif cmd == "render":
+        from .render import main as m
+    else:
+        print(f"알 수 없는 명령: {cmd} (지원: {', '.join(COMMANDS)})", file=sys.stderr)
+        return 2
+    return m(rest) or 0
 
 
 if __name__ == "__main__":

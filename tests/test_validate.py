@@ -1,0 +1,123 @@
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from endfield_factory import data as D, validate as V  # noqa: E402
+
+RECIPES, REGIONS = D.load()
+MACHINES = V.load_machines()
+
+
+def run(layout):
+    return V.Validator(layout, MACHINES, RECIPES, REGIONS).run()
+
+
+def codes(res):
+    return {e["code"] for e in res["errors"]}
+
+
+def spawner(uid, x, y, rot, mode):
+    return {"uid": uid, "id": "magic_spawner_1", "x": x, "y": y, "rot": rot, "mode": mode}
+
+
+class TestGeometry(unittest.TestCase):
+    def test_spawner_rot180_matches_source(self):
+        # 원본: 식양 기체 입력 포트를 남쪽으로 볼 때 서쪽에 5×5 영역(IP 기준 설비와 4칸 간격)
+        p = V.place("M", MACHINES["magic_spawner_1"], {"x": 10, "y": 0, "rot": 180})
+        self.assertEqual(p.ports[0]["face"], "S")
+        self.assertEqual(p.ranges[0]["rect"], (1, 0, 5, 5))
+
+    def test_split_forge_rot180_west_and_north(self):
+        p = V.place("M", MACHINES["magic_spawner_2"], {"x": 10, "y": 10, "rot": 180})
+        self.assertEqual(p.ports[0]["face"], "S")
+        self.assertEqual(sorted(r["rect"] for r in p.ranges), [(1, 10, 5, 5), (10, 1, 5, 5)])
+
+    def test_rot90_footprint_and_ports(self):
+        p = V.place("T", MACHINES["tools_asm_mc_1"], {"x": 0, "y": 0, "rot": 90})
+        self.assertEqual((p.w, p.h), (4, 6))
+        self.assertEqual({q["face"] for q in p.ports if q["dir"] == "input"}, {"E"})
+
+
+class TestDemo(unittest.TestCase):
+    def test_ok(self):
+        res = run(json.loads((ROOT / "examples/canyon_demo_ok.json").read_text(encoding="utf-8")))
+        self.assertTrue(res["ok"], res["errors"])
+        flows = {r["id"]: r["ppm"] for r in res["report"]["lines"]}
+        self.assertAlmostEqual(flows["분기 서"], 15.0)
+        self.assertAlmostEqual(flows["부품 반출"], 30.0)
+
+    def test_fail(self):
+        res = run(json.loads((ROOT / "examples/canyon_demo_fail.json").read_text(encoding="utf-8")))
+        self.assertFalse(res["ok"])
+        self.assertTrue({"교차", "전력 미연결", "품목 불일치", "미연결 입력"} <= codes(res), codes(res))
+
+
+class TestRules(unittest.TestCase):
+    def base(self, region="4번 협곡"):
+        return {"region": region, "area": {"w": 60, "h": 60}, "machines": [], "belts": [], "pipes": [], "poles": []}
+
+    def test_belt_over_capacity(self):
+        L = self.base()
+        L["machines"] = [{"uid": "F", "id": "furnance_1", "x": 0, "y": 1, "recipe": "정련로:페리움 광석>페리움 조각"}]
+        L["belts"] = [{"item": "페리움 광석", "from": "external", "rate": 45, "path": [[1, 0]]},
+                      {"item": "페리움 조각", "to": "external", "path": [[1, 4]]}]
+        L["poles"] = [{"x": 4, "y": 0}]
+        res = run(L)
+        self.assertIn("처리량 초과", codes(res))
+
+    def test_stacking(self):
+        L = self.base("무릉")
+        # rot180 영역 = 설비 x − 9, rot0 영역 = 설비 x + 9, rot270 영역 = 설비 y − 9 (같은 5×5 를 여러 방향에서 겹침)
+        L["machines"] = [spawner("A", 10, 0, 180, "ming"), spawner("B", 10, 5, 180, "ming")]
+        res = run(L)
+        zones = res["report"]["zones"]
+        self.assertEqual(len(zones), 2)  # 다른 y → 다른 영역(부분 중첩 아님: y 0..4 / 5..9)
+        L["machines"] = [spawner("A", 10, 0, 180, "ming"), spawner("B", 10, 2, 180, "ming")]
+        self.assertIn("부분 중첩", codes(run(L)))
+        L["machines"] = [spawner("A", 10, 0, 180, "ming"), spawner("B", -8, 0, 0, "hui")]
+        res = run(L)
+        z = res["report"]["zones"][0]
+        self.assertEqual((z["kind"], z["level"]), ("heng", 1))
+        L["machines"] = [spawner("A", 10, 0, 180, "ming"), spawner("B", -8, 0, 0, "hui"),
+                         {"uid": "C", "id": "magic_spawner_1", "x": 1, "y": 9, "rot": 270, "mode": "ming"}]
+        res = run(L)
+        self.assertIn("형 영역 불균형", codes(res), [z for z in res["report"]["zones"]])
+        self.assertIn("환경 기체 부족", codes(res))
+
+    def test_env_zone_and_overlap(self):
+        L = self.base("무릉")
+        L["machines"] = [
+            {"uid": "V1", "id": "vaporizer_1", "x": 10, "y": 10, "gas": "비활성 기체"},
+            {"uid": "V2", "id": "vaporizer_1", "x": 18, "y": 10, "gas": "산성 기체"},
+            {"uid": "X", "id": "xiranite_oven_1", "x": 30, "y": 30, "recipe": "천화로:청정수+카본 조각>식양"},
+        ]
+        c = codes(run(L))
+        self.assertIn("환경 겹침", c)
+        self.assertIn("환경 밖", c)
+
+    def test_wuling_only_machine(self):
+        L = self.base("4번 협곡")
+        L["machines"] = [spawner("A", 10, 0, 0, "ming")]
+        self.assertIn("지역 설비", codes(run(L)))
+
+    def test_extraction_limit(self):
+        L = self.base("4번 협곡")
+        rid = "전동 채굴기 II:자수정 광석 광산 지점>자수정 광석"
+        L["machines"] = [{"uid": f"M{k}", "id": "miner_3", "x": 4 * k, "y": 0, "recipe": rid} for k in range(13)]
+        res = run(L)
+        self.assertIn("채취 상한", codes(res))  # 20 PPM × 13 = 260 > 240
+
+    def test_oven_count(self):
+        L = self.base("무릉")
+        L["area"] = {"w": 100, "h": 100}
+        L["machines"] = [{"uid": f"X{k}", "id": "xiranite_oven_1", "x": 6 * (k % 16), "y": 6 * (k // 16),
+                          "recipe": "천화로:청정수+카본 조각>식양"} for k in range(17)]
+        self.assertIn("대수 상한", codes(run(L)))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,744 @@
+"""배치 검증기: layout.json 을 설비·레시피·지역 규칙으로 검사한다.
+
+검사 항목(명세 §3-4)
+  1. 격자: 영역 밖, 막힌 칸, 설비·전력 기둥·벨트·파이프 칸 겹침(교차는 물류 브릿지에서만)
+  2. 연결: 포트 종류(벨트/파이프)·방향(입/출), 끊긴 벨트(이웃하지 않은 칸), 끝점이 포트에 닿지 않음,
+           레시피 품목과 벨트 품목 불일치, 미연결 필수 출력(출력이 막히면 설비가 멈춤), 미연결 입력
+  3. 처리량: 벨트 30 / 파이프 120 PPM, 분류기(균등 분배)·합류기(합산)·컨트롤 포트(통과 속도)·브릿지(교차)
+  4. 전력: 전력 기둥 범위 안에 전력 소비 설비가 걸쳐 있는지, 총 소비 ≤ 발전(기본 + 열에너지 뱅크 + 지정 공급)
+  5. 환경: 명회로 영역 완전 중첩(부분 중첩 금지)·최대 4층·명/회/형 판정·형은 명=회(1+1, 2+2),
+           식양 기체 6 PPM 이상 공급, 영역을 지나는 벨트의 변환율, 안정/산성 환경 겹침 금지,
+           환경 전용 레시피 설비가 해당 환경 범위 안에 완전히 들어가는지, 기체 분산기 6 PPM 이상
+  6. 지역: 채굴기·수집기·양수기 채취량 ≤ 지역 상한, 설비 대수 상한(천화로 16, 정수 노드 1),
+           무릉 전용 설비(IP 태그 武陵)를 다른 지역에 둔 경우
+
+좌표: 왼쪽 위 (0,0), x 오른쪽 +, y 아래 +. rot 는 시계 방향 0/90/180/270.
+포트 바깥 칸 = 포트가 붙은 설비 칸 + 포트가 바라보는 방향. 출력 포트에 이어지는 벨트는 그 칸에서 시작하고,
+입력 포트에 이어지는 벨트는 그 칸에서 끝난다.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import data as D
+
+BELT_PPM, PIPE_PPM = 30.0, 120.0
+DIRS = {"N": (0, -1), "E": (1, 0), "S": (0, 1), "W": (-1, 0)}
+FACES = ["N", "E", "S", "W"]
+OPP = {"N": "S", "S": "N", "E": "W", "W": "E"}
+BASE_POWER = 200.0
+BANK_BURN_S = 40.0
+ENV_MIN_GAS = 6.0
+ENV_P = {1: 0.2, 2: 0.4, 3: 0.6, 4: 1.0}
+HENG_P = {1: 0.4, 2: 0.8}
+ENV_CONVERT = {  # 원본 md 명회로 규칙
+    "ming": {"식양": "명형 식양", "적동 조각": "명형 적동"},
+    "hui": {"식양": "회형 식양", "적동 조각": "회형 적동"},
+    "heng": {"식양": "형식양", "적동 조각": "형동"},
+}
+REGION_TAG = {"무릉": "武陵"}
+SPLITTERS = {"log_splitter", "pipe_splitter"}
+CONVERGERS = {"log_converger", "pipe_converger"}
+BRIDGES = {"log_connector", "pipe_connector"}
+ADMISSIONS = {"log_admission", "pipe_admission"}
+LOGISTIC_NODES = SPLITTERS | CONVERGERS | ADMISSIONS
+SPAWNERS = {"magic_spawner_1", "magic_spawner_2"}
+VAPORIZER = "vaporizer_1"
+POLE = "power_diffuser_1"
+BANK = "power_sta_1"
+PURIFIER_NODE = "water_purifier_node_1"
+DISPERSER_GAS = {"비활성 기체": "stable", "산성 기체": "acid"}
+ENV_KO = {"stable": "안정", "acid": "산성", "ming": "명", "hui": "회", "heng": "형"}
+MAX_COUNT = {"천화로": 16}
+MAX_COUNT_ID = {PURIFIER_NODE: 1}
+
+
+# ---------------------------------------------------------------------------
+# 데이터
+# ---------------------------------------------------------------------------
+
+def load_machines(data_dir: Path | None = None) -> dict:
+    d = Path(data_dir) if data_dir else D.DATA_DIR
+    doc = json.loads((d / "machines.json").read_text(encoding="utf-8"))
+    return {m["id"]: m for m in doc["machines"]}
+
+
+@dataclass
+class Issue:
+    level: str          # "error" | "warn"
+    code: str
+    msg: str
+    where: str = ""
+
+    def text(self):
+        tag = "오류" if self.level == "error" else "경고"
+        return f"[{tag}] {self.code}: {self.msg}" + (f" ({self.where})" if self.where else "")
+
+
+@dataclass
+class Placed:
+    uid: str
+    m: dict
+    x: int
+    y: int
+    rot: int
+    spec: dict
+    w: int = 0
+    h: int = 0
+    cells: set = field(default_factory=set)
+    ports: list = field(default_factory=list)   # [{cell, face, out_cell, dir, lane, group}]
+    ranges: list = field(default_factory=list)  # [{id, kind, rect(x,y,w,h), coverage}]
+
+
+# ---------------------------------------------------------------------------
+# 기하
+# ---------------------------------------------------------------------------
+
+def rot_point(x, y, w, h, rot):
+    """회전 0 기준 지역 좌표 → 회전 후 지역 좌표(시계 방향)."""
+    r = rot % 360
+    if r == 0:
+        return x, y
+    if r == 90:
+        return h - 1 - y, x
+    if r == 180:
+        return w - 1 - x, h - 1 - y
+    if r == 270:
+        return y, w - 1 - x
+    raise ValueError(f"rot 는 0/90/180/270: {rot}")
+
+
+def rot_face(face, rot):
+    return FACES[(FACES.index(face) + (rot % 360) // 90) % 4]
+
+
+def rot_rect(r, w, h, rot):
+    x1, y1 = rot_point(r["x"], r["y"], w, h, rot)
+    x2, y2 = rot_point(r["x"] + r["w"] - 1, r["y"] + r["h"] - 1, w, h, rot)
+    return (min(x1, x2), min(y1, y2), abs(x2 - x1) + 1, abs(y2 - y1) + 1)
+
+
+def rect_cells(r):
+    x, y, w, h = r
+    return {(i, j) for i in range(x, x + w) for j in range(y, y + h)}
+
+
+def place(uid, m, spec) -> Placed:
+    rot = int(spec.get("rot", 0))
+    x0, y0 = int(spec["x"]), int(spec["y"])
+    w, h = (m["h"], m["w"]) if rot % 180 else (m["w"], m["h"])
+    p = Placed(uid, m, x0, y0, rot, spec, w, h)
+    p.cells = {(x0 + i, y0 + j) for i in range(w) for j in range(h)}
+    for port in m["ports"]:
+        lx, ly = rot_point(port["pos"][0], port["pos"][1], m["w"], m["h"], rot)
+        face = rot_face(port["face"], rot)
+        cx, cy = x0 + lx, y0 + ly
+        dx, dy = DIRS[face]
+        p.ports.append({"cell": (cx, cy), "face": face, "out_cell": (cx + dx, cy + dy), "dir": port["dir"],
+                        "lane": port["lane"], "group": port.get("group")})
+    for r in m.get("ranges", []):
+        for rr in r["rects"]:
+            rx, ry, rw, rh = rot_rect(rr, m["w"], m["h"], rot)
+            p.ranges.append({"id": r["id"], "kind": r["kind"], "rect": (x0 + rx, y0 + ry, rw, rh),
+                             "coverage": r.get("coverage")})
+    return p
+
+
+def fmt(v):
+    return f"{v:.2f}".rstrip("0").rstrip(".")
+
+
+# ---------------------------------------------------------------------------
+# 검증
+# ---------------------------------------------------------------------------
+
+class Validator:
+    def __init__(self, layout: dict, machines: dict, recipes: list, regions: dict):
+        self.L = layout
+        self.machines = machines
+        self.recipes = {r["id"]: r for r in recipes}
+        self.recipe_list = recipes
+        self.regions = regions
+        self.region = layout.get("region", "")
+        self.issues: list[Issue] = []
+        self.placed: dict[str, Placed] = {}
+        self.lines: list[dict] = []      # 벨트·파이프
+        self.report: dict = {}
+
+    # -- 공통 ------------------------------------------------------------
+    def err(self, code, msg, where=""):
+        self.issues.append(Issue("error", code, msg, where))
+
+    def warn(self, code, msg, where=""):
+        self.issues.append(Issue("warn", code, msg, where))
+
+    def run(self) -> dict:
+        self._place()
+        self._grid()
+        self._recipes()
+        self._connect()
+        self._flows()
+        self._power()
+        self._environments()
+        self._region()
+        errors = [i for i in self.issues if i.level == "error"]
+        return {"ok": not errors, "errors": [i.__dict__ for i in errors],
+                "warnings": [i.__dict__ for i in self.issues if i.level == "warn"],
+                "report": self.report}
+
+    # -- 1. 배치 ------------------------------------------------------------
+    def _place(self):
+        seen = set()
+        for spec in self.L.get("machines", []):
+            uid = str(spec.get("uid") or f"{spec.get('id')}@{spec.get('x')},{spec.get('y')}")
+            if uid in seen:
+                self.err("uid 중복", f"설비 uid '{uid}'가 두 번 쓰였습니다")
+                continue
+            seen.add(uid)
+            m = self.machines.get(spec.get("id"))
+            if not m:
+                self.err("설비 없음", f"machines.json 에 없는 설비 id '{spec.get('id')}'", uid)
+                continue
+            try:
+                self.placed[uid] = place(uid, m, spec)
+            except (ValueError, KeyError) as e:
+                self.err("배치 값 오류", str(e), uid)
+        for k, pole in enumerate(self.L.get("poles", [])):
+            spec = {"id": POLE, "x": pole["x"], "y": pole["y"], "rot": 0}
+            self.placed[f"pole{k + 1}"] = place(f"pole{k + 1}", self.machines[POLE], spec)
+
+    def _grid(self):
+        area = self.L.get("area", {})
+        W, H = area.get("w"), area.get("h")
+        blocked = set()
+        for b in area.get("blocked", []):
+            blocked |= rect_cells((b["x"], b["y"], b.get("w", 1), b.get("h", 1)))
+        self.blocked = blocked
+        occ: dict = {}
+        for p in self.placed.values():
+            for c in p.cells:
+                if W is not None and not (0 <= c[0] < W and 0 <= c[1] < H):
+                    self.err("영역 밖", f"{self._name(p)} 칸 {c}가 영역({W}×{H}) 밖입니다", p.uid)
+                    break
+            for c in p.cells & blocked:
+                self.err("막힌 칸", f"{self._name(p)}가 막힌 칸 {c}에 놓였습니다", p.uid)
+                break
+            for c in p.cells:
+                if c in occ:
+                    self.err("겹침", f"{self._name(p)}와 {self._name(occ[c])}가 칸 {c}에서 겹칩니다", p.uid)
+                    break
+                occ[c] = p
+        self.occ = occ
+        # 벨트·파이프 칸
+        lane_occ: dict = {}
+        for kind in ("belts", "pipes"):
+            for k, ln in enumerate(self.L.get(kind, [])):
+                lane = "belt" if kind == "belts" else "pipe"
+                lid = ln.get("id") or f"{'벨트' if lane == 'belt' else '파이프'}{k + 1}"
+                path = [tuple(c) for c in ln.get("path", [])]
+                line = {"id": lid, "lane": lane, "item": ln.get("item"), "path": path, "spec": ln}
+                self.lines.append(line)
+                if not path:
+                    self.err("빈 경로", f"{lid}에 path 가 없습니다", lid)
+                    continue
+                for a, b in zip(path, path[1:]):
+                    if abs(a[0] - b[0]) + abs(a[1] - b[1]) != 1:
+                        self.err("끊긴 벨트", f"{lid}의 {a} → {b}가 이웃 칸이 아닙니다", lid)
+                if len(set(path)) != len(path):
+                    self.err("경로 중복 칸", f"{lid}가 같은 칸을 두 번 지납니다", lid)
+                for c in path:
+                    if W is not None and not (0 <= c[0] < W and 0 <= c[1] < H):
+                        self.err("영역 밖", f"{lid} 칸 {c}가 영역 밖입니다", lid)
+                        break
+                    if c in blocked:
+                        self.err("막힌 칸", f"{lid}가 막힌 칸 {c}를 지납니다", lid)
+                        break
+                    holder = occ.get(c)
+                    if holder and holder.m["id"] not in BRIDGES:
+                        self.err("겹침", f"{lid}가 {self._name(holder)}의 칸 {c}를 지납니다", lid)
+                        break
+                    if holder and holder.m["id"] in BRIDGES and holder.m["ports"][0]["lane"] != lane:
+                        self.err("브릿지 종류", f"{lid}({lane})가 {self._name(holder)}를 지납니다", lid)
+                    lane_occ.setdefault(c, []).append((line, path.index(c)))
+        for c, users in lane_occ.items():
+            if len(users) < 2:
+                continue
+            holder = occ.get(c)
+            names = ", ".join(u[0]["id"] for u in users)
+            if not holder or holder.m["id"] not in BRIDGES:
+                self.err("교차", f"칸 {c}: {names} 겹침. 교차는 물류 브릿지에서만 가능합니다", names)
+                continue
+            if len(users) > 2:
+                self.err("교차", f"브릿지 칸 {c}에 3개 이상이 지납니다: {names}", names)
+                continue
+            dirs = []
+            for line, i in users:
+                p = line["path"]
+                nb = p[i - 1] if i > 0 else p[i + 1] if i + 1 < len(p) else None
+                dirs.append("x" if nb and nb[1] == c[1] else "y")
+            if dirs[0] == dirs[1]:
+                self.err("교차", f"브릿지 칸 {c}: {names} 직각 교차가 아닙니다", names)
+        self.lane_occ = lane_occ
+
+    # -- 레시피 ------------------------------------------------------------
+    def _recipes(self):
+        tag = REGION_TAG.get(self.region)
+        counts: dict = {}
+        for p in self.placed.values():
+            m = p.m
+            if "武陵" in m.get("region_tags", []) and tag != "武陵":
+                self.err("지역 설비", f"{self._name(p)}는 무릉 전용입니다(현재 지역: {self.region})", p.uid)
+            ids = p.spec.get("recipe")
+            ids = [ids] if isinstance(ids, str) else (ids or [])
+            p.recipes = []
+            for rid in ids:
+                r = self.recipes.get(rid)
+                if not r:
+                    self.err("레시피 없음", f"recipes.json 에 없는 레시피 '{rid}'", p.uid)
+                    continue
+                if r["machine"] not in m["name_ko"]:
+                    self.err("레시피-설비 불일치", f"'{rid}'는 {r['machine']} 레시피인데 설비는 {self._name(p)}입니다", p.uid)
+                    continue
+                if r.get("region") not in (self.region, None) and not (self.region == "무릉" and r["region"] == "4번 협곡"):
+                    self.err("레시피 지역", f"'{rid}'는 {r['region']} 레시피입니다", p.uid)
+                p.recipes.append(r)
+            slots = [r["rules"]["slots"]["capacity"] for r in p.recipes if (r.get("rules") or {}).get("slots")]
+            if len(p.recipes) > 1:
+                if not slots:
+                    self.err("레시피 여러 개", f"{self._name(p)}는 슬롯 설비가 아니라 레시피를 하나만 쓸 수 있습니다", p.uid)
+                else:
+                    uniq = {io["item"] for r in p.recipes for io in r["inputs"] + r["outputs"]}
+                    if len(uniq) > min(slots):
+                        self.err("슬롯 초과", f"{self._name(p)}: 고유 재료 {len(uniq)}종 > 슬롯 {min(slots)}", p.uid)
+            for r in p.recipes:
+                counts[r["machine"]] = counts.get(r["machine"], 0) + 1
+            counts["#" + m["id"]] = counts.get("#" + m["id"], 0) + 1
+            if m["id"] not in LOGISTIC_NODES | BRIDGES | SPAWNERS | {VAPORIZER, POLE, BANK, PURIFIER_NODE} \
+                    and m["ports"] and not p.recipes and not p.spec.get("idle"):
+                self.warn("레시피 미지정", f"{self._name(p)}에 recipe 가 없습니다(흐름 계산에서 제외)", p.uid)
+        for name, mx in MAX_COUNT.items():
+            if counts.get(name, 0) > mx:
+                self.err("대수 상한", f"{name} {counts[name]}대 > 상한 {mx}대")
+        for mid, mx in MAX_COUNT_ID.items():
+            if counts.get("#" + mid, 0) > mx:
+                self.err("대수 상한", f"{self.machines[mid]['name_ko'][0]} {counts['#' + mid]}대 > 상한 {mx}대")
+
+    # -- 2. 연결 ------------------------------------------------------------
+    def _connect(self):
+        out_at: dict = {}
+        in_at: dict = {}
+        for p in self.placed.values():
+            for k, port in enumerate(p.ports):
+                (out_at if port["dir"] == "output" else in_at).setdefault(port["out_cell"], []).append((p, k))
+        self.port_used = set()
+        for ln in self.lines:
+            if not ln["path"]:
+                continue
+            ln["src"] = ln["dst"] = None
+            spec = ln["spec"]
+            start, end = ln["path"][0], ln["path"][-1]
+            ln["src"] = self._match(ln, start, out_at, "output", spec.get("from"))
+            ln["dst"] = self._match(ln, end, in_at, "input", spec.get("to"))
+
+    def _match(self, ln, cell, table, want, ext):
+        if ext == "external":
+            return "external"
+        cands = [(p, k) for p, k in table.get(cell, []) if p.ports[k]["lane"] == ln["lane"]]
+        wrong_lane = [(p, k) for p, k in table.get(cell, []) if p.ports[k]["lane"] != ln["lane"]]
+        if not cands:
+            what = "출력" if want == "output" else "입력"
+            if wrong_lane:
+                p, k = wrong_lane[0]
+                self.err("포트 종류", f"{ln['id']} 끝 {cell}가 {self._name(p)}의 {p.ports[k]['lane']} 포트에 닿습니다", ln["id"])
+            else:
+                other = self._opposite_port(cell, want)
+                hint = f" (방향 반대: {other})" if other else ""
+                self.err("끝점 미연결", f"{ln['id']}의 {'시작' if want == 'output' else '끝'} 칸 {cell}: {what} 포트에 닿지 않습니다"
+                         f"{hint}. 외부 공급/반출이면 \"{'from' if want == 'output' else 'to'}\": \"external\"", ln["id"])
+            return None
+        for p, k in cands:
+            if (p.uid, k) not in self.port_used:
+                self.port_used.add((p.uid, k))
+                return (p, k)
+        p, k = cands[0]
+        self.err("포트 중복 연결", f"{self._name(p)}의 포트 {p.ports[k]['cell']}{p.ports[k]['face']}에 두 줄 이상이 연결됨", ln["id"])
+        return None
+
+    def _opposite_port(self, cell, want):
+        for p in self.placed.values():
+            for port in p.ports:
+                if port["out_cell"] == cell and port["dir"] != want:
+                    return f"{self._name(p)}의 {'입력' if port['dir'] == 'input' else '출력'} 포트"
+        return None
+
+    # -- 3. 흐름·처리량 ------------------------------------------------------
+    def _net(self, p) -> dict:
+        """설비 1대가 전속력일 때 아이템별 순 PPM(+출력, −입력). 같은 설비 안에서 도는 중간재는 상쇄."""
+        net: dict = {}
+        for r in p.recipes:
+            t = r.get("time_s") or 0
+            if t <= 0:
+                continue
+            for io in r["inputs"]:
+                net[io["item"]] = net.get(io["item"], 0) - io["qty"] * 60 / t
+            for io in r["outputs"]:
+                net[io["item"]] = net.get(io["item"], 0) + io["qty"] * 60 / t * io.get("prob", 1.0)
+            for u in (r.get("rules") or {}).get("upkeep", []) or []:
+                net[u["item"]] = net.get(u["item"], 0) - u["ppm"]
+        if p.m["id"] == BANK and p.spec.get("item"):
+            net[p.spec["item"]] = -60 / BANK_BURN_S
+        return {k: v for k, v in net.items() if abs(v) > 1e-9}
+
+    def _flows(self):
+        self._zone_conversions()
+        lines = [ln for ln in self.lines if ln.get("path")]
+        by_src: dict = {}
+        by_dst: dict = {}
+        for ln in lines:
+            if isinstance(ln.get("src"), tuple):
+                by_src.setdefault(ln["src"][0].uid, []).append(ln)
+            if isinstance(ln.get("dst"), tuple):
+                by_dst.setdefault(ln["dst"][0].uid, []).append(ln)
+        self.by_src, self.by_dst = by_src, by_dst
+        # 레시피 품목 ↔ 연결 품목
+        for p in self.placed.values():
+            net = self._net(p)
+            if not p.recipes and p.m["id"] not in (BANK,):
+                continue
+            outs = {k for k, v in net.items() if v > 0}
+            ins = {k for k, v in net.items() if v < 0}
+            got_out = {}
+            for ln in by_src.get(p.uid, []):
+                if ln["item"] not in outs:
+                    self.err("품목 불일치", f"{ln['id']}({ln['item']}): {self._name(p)}의 출력이 아닙니다(출력: {', '.join(sorted(outs)) or '없음'})", ln["id"])
+                got_out[ln["item"]] = got_out.get(ln["item"], 0) + 1
+            for it in outs:
+                if it not in got_out and not (p.m["id"] in self._auto_out_ids()):
+                    self.err("미연결 출력", f"{self._name(p)}의 출력 '{it}': 받는 벨트/파이프가 없습니다. 출력이 막히면 설비가 멈춥니다", p.uid)
+            got_in = {}
+            for ln in by_dst.get(p.uid, []):
+                it = self._arrive_item(ln)
+                if it not in ins and ln["item"] not in ins:
+                    self.err("품목 불일치", f"{ln['id']}({it}): {self._name(p)}의 입력이 아닙니다(입력: {', '.join(sorted(ins)) or '없음'})", ln["id"])
+                got_in[it] = got_in.get(it, 0) + 1
+            for it in ins:
+                if it not in got_in:
+                    self.err("미연결 입력", f"{self._name(p)}의 입력 '{it}': 연결된 벨트/파이프가 없습니다", p.uid)
+        self._propagate(lines)
+
+    def _auto_out_ids(self):
+        # 채굴기: 지역창고로 자동 이송(포트 없음)
+        return {mid for mid, m in self.machines.items() if not m["ports"]}
+
+    def _arrive_item(self, ln):
+        conv = ln.get("converted")
+        return conv["to"] if conv and conv["rate"] > 0 else ln["item"]
+
+    def _propagate(self, lines):
+        """흐름 계산(고정점 반복): 설비 가동률 = 입력 공급/수요의 최솟값(최대 1)."""
+        util = {uid: 1.0 for uid in self.placed}
+        flow = {ln["id"]: 0.0 for ln in lines}
+        cap = {ln["id"]: (BELT_PPM if ln["lane"] == "belt" else PIPE_PPM) for ln in lines}
+        self._zone_conversions()
+        for _ in range(60):
+            new = {}
+            for ln in lines:
+                src = ln.get("src")
+                if src == "external":
+                    v = float(ln["spec"].get("rate", cap[ln["id"]]))
+                elif isinstance(src, tuple):
+                    p = src[0]
+                    v = self._out_flow(p, ln, util, flow)
+                else:
+                    v = 0.0
+                new[ln["id"]] = min(v, cap[ln["id"]])
+                ln["offered"] = v
+            for p in self.placed.values():
+                net = self._net(p)
+                need = {k: -v for k, v in net.items() if v < 0}
+                if not need:
+                    continue
+                supply: dict = {}
+                for ln in self.by_dst.get(p.uid, []):
+                    it = self._arrive_item(ln)
+                    supply[it] = supply.get(it, 0) + new[ln["id"]] * self._conv_rate(ln, it)
+                u = min([1.0] + [supply.get(k, 0) / v for k, v in need.items()])
+                util[p.uid] = max(0.0, u)
+            if all(abs(new[k] - flow[k]) < 1e-9 for k in flow):
+                flow = new
+                break
+            flow = new
+        self.flow, self.util = flow, util
+        rows = []
+        for ln in lines:
+            c = cap[ln["id"]]
+            off = ln.get("offered", 0)
+            if off > c + 1e-6:
+                self.err("처리량 초과", f"{ln['id']}({ln['item']}) 공급 {fmt(off)} PPM > {'벨트' if ln['lane'] == 'belt' else '파이프'} {fmt(c)} PPM", ln["id"])
+            rows.append({"id": ln["id"], "item": ln["item"], "lane": ln["lane"], "ppm": flow[ln["id"]], "cap": c,
+                         "len": len(ln["path"]), "converted": ln.get("converted")})
+        # 정체(출력이 소비보다 많음): 받는 설비의 수요 대비
+        for p in self.placed.values():
+            net = self._net(p)
+            for it, v in net.items():
+                if v >= 0:
+                    continue
+                into = sum(flow[ln["id"]] * self._conv_rate(ln, it) for ln in self.by_dst.get(p.uid, [])
+                           if self._arrive_item(ln) == it)
+                if into > -v + 1e-6:
+                    self.warn("정체", f"{self._name(p)}에 {it} {fmt(into)} PPM이 들어오지만 소비는 {fmt(-v)} PPM입니다. 앞 설비가 막혀 느려집니다", p.uid)
+            if net and any(v < 0 for v in net.values()) and util[p.uid] < 1 - 1e-6:
+                self.warn("입력 부족", f"{self._name(p)} 가동률 {util[p.uid] * 100:.0f}%(입력 부족)", p.uid)
+        self.report["lines"] = rows
+        self.report["machines"] = [
+            {"uid": p.uid, "id": p.m["id"], "name": self._name(p), "x": p.x, "y": p.y, "rot": p.rot, "w": p.w, "h": p.h,
+             "recipe": [r["id"] for r in p.recipes], "util": util[p.uid]}
+            for p in self.placed.values()]
+
+    def _out_flow(self, p, ln, util, flow):
+        mid = p.m["id"]
+        ins = self.by_dst.get(p.uid, [])
+        inflow = sum(flow[x["id"]] for x in ins)
+        if mid in SPLITTERS:
+            outs = self.by_src.get(p.uid, [])
+            return inflow / max(1, len(outs))
+        if mid in CONVERGERS:
+            return inflow
+        if mid in ADMISSIONS:
+            rate = p.spec.get("rate")
+            return min(inflow, float(rate)) if rate else inflow
+        if mid == PURIFIER_NODE:
+            return sum(flow[x["id"]] for x in ins if x["item"] == "오염수") / 30.0
+        net = self._net(p)
+        v = net.get(ln["item"], 0.0)
+        if v <= 0:
+            return 0.0
+        same = [x for x in self.by_src.get(p.uid, []) if x["item"] == ln["item"]]
+        return v * util[p.uid] / max(1, len(same))
+
+    # -- 5. 환경 -------------------------------------------------------------
+    def _zone_conversions(self):
+        """명/회/형 영역: 완전 중첩 검사와 영역을 지나는 벨트의 변환율."""
+        if hasattr(self, "zones"):
+            return
+        rects: dict = {}
+        for p in self.placed.values():
+            if p.m["id"] not in SPAWNERS:
+                continue
+            env_ranges = [r for r in p.ranges if r["kind"] == "env"]
+            modes = p.spec.get("mode") or []
+            modes = [modes] if isinstance(modes, str) else modes
+            if len(modes) != len(env_ranges):
+                self.err("명회로 모드", f"{self._name(p)}는 영역 {len(env_ranges)}개라 mode 도 {len(env_ranges)}개 필요합니다(ming|hui)", p.uid)
+                modes = (modes + ["ming"] * len(env_ranges))[:len(env_ranges)]
+            for r, md in zip(env_ranges, modes):
+                if md not in ("ming", "hui"):
+                    self.err("명회로 모드", f"{self._name(p)} mode '{md}'는 ming 또는 hui 여야 합니다", p.uid)
+                    continue
+                rects.setdefault(r["rect"], []).append((p, md))
+        keys = list(rects)
+        for i, a in enumerate(keys):
+            for b in keys[i + 1:]:
+                if rect_cells(a) & rect_cells(b):
+                    self.err("부분 중첩", f"명회로 영역 {a}와 {b}가 일부만 겹칩니다. 완전 중첩(같은 5×5)만 가능합니다",
+                             ", ".join(sorted({p.uid for p, _ in rects[a] + rects[b]})))
+        zones = []
+        for r, lst in rects.items():
+            nm = sum(md == "ming" for _, md in lst)
+            nh = sum(md == "hui" for _, md in lst)
+            n = nm + nh
+            z = {"rect": r, "ming": nm, "hui": nh, "spawners": [p.uid for p, _ in lst]}
+            if n > 4:
+                self.err("중첩 초과", f"영역 {r}에 {n}층 > 최대 4층", ", ".join(z["spawners"]))
+                z.update(kind=None, p=0.0)
+            elif nm and nh:
+                if nm != nh:
+                    self.err("형 영역 불균형", f"영역 {r}: 명 {nm} + 회 {nh}. 형 영역은 명=회(1+1 또는 2+2)만 가능합니다",
+                             ", ".join(z["spawners"]))
+                    z.update(kind=None, p=0.0)
+                else:
+                    z.update(kind="heng", level=nm, p=HENG_P[nm])
+            else:
+                z.update(kind="ming" if nm else "hui", level=n, p=ENV_P[n])
+            zones.append(z)
+        self.zones = zones
+        for ln in self.lines:
+            if ln["lane"] != "belt" or not ln.get("path"):
+                continue
+            for z in zones:
+                if not z.get("kind"):
+                    continue
+                tiles = len(set(ln["path"]) & rect_cells(z["rect"]))
+                if not tiles:
+                    continue
+                to = ENV_CONVERT[z["kind"]].get(ln["item"])
+                if not to:
+                    continue
+                n_try = tiles / 5.0
+                c = 1 - (1 - z["p"]) ** n_try
+                ln["converted"] = {"to": to, "rate": c, "tiles": tiles, "zone": z["rect"], "kind": z["kind"]}
+
+    def _conv_rate(self, ln, item):
+        conv = ln.get("converted")
+        if conv and conv["to"] == item:
+            return conv["rate"]
+        return 1.0
+
+    def _environments(self):
+        # 명회로 식양 기체 공급, 변환율 경고
+        for p in self.placed.values():
+            if p.m["id"] in SPAWNERS | {VAPORIZER}:
+                gas_in = sum(self.flow.get(ln["id"], 0) for ln in self.by_dst.get(p.uid, []))
+                if gas_in < ENV_MIN_GAS - 1e-6:
+                    self.err("환경 기체 부족", f"{self._name(p)} 기체 공급 {fmt(gas_in)} PPM < 6 PPM. 환경이 생기지 않습니다", p.uid)
+        for ln in self.lines:
+            conv = ln.get("converted")
+            if conv and conv["rate"] < 1 - 1e-9:
+                self.warn("부분 변환", f"{ln['id']}: {ENV_KO[conv['kind']]} 영역 {conv['tiles']}칸 통과, 변환율 {conv['rate'] * 100:.1f}%. "
+                          "미변환분은 컨트롤 포트로 걸러 되돌려야 합니다", ln["id"])
+        self.report["zones"] = [{**z, "rect": list(z["rect"])} for z in self.zones]
+        # 기체 분산기 환경
+        env_cells: dict = {"stable": set(), "acid": set()}
+        for p in self.placed.values():
+            if p.m["id"] != VAPORIZER:
+                continue
+            gas = p.spec.get("gas") or next((ln["item"] for ln in self.by_dst.get(p.uid, [])), None)
+            env = DISPERSER_GAS.get(gas)
+            if not env:
+                self.err("기체 분산기 기체", f"{self._name(p)}의 기체 '{gas}'로는 환경이 생기지 않습니다(비활성 기체/산성 기체)", p.uid)
+                continue
+            for r in p.ranges:
+                env_cells[env] |= rect_cells(r["rect"])
+        both = env_cells["stable"] & env_cells["acid"]
+        if both:
+            self.err("환경 겹침", f"안정 환경과 산성 환경이 {len(both)}칸 겹칩니다(예: {sorted(both)[0]})")
+        for p in self.placed.values():
+            for r in p.recipes:
+                env = r.get("env")
+                if env and not p.cells <= env_cells[env]:
+                    self.err("환경 밖", f"{self._name(p)}의 '{r['id']}'는 {ENV_KO[env]} 환경 내에서만 가능합니다. "
+                             f"설비 전체가 기체 분산기 범위 안에 있어야 합니다", p.uid)
+        self.report["env_cells"] = {k: len(v) for k, v in env_cells.items()}
+
+    # -- 4. 전력 -------------------------------------------------------------
+    def _power(self):
+        covered = set()
+        for p in self.placed.values():
+            if p.m["id"] == POLE:
+                for r in p.ranges:
+                    covered |= rect_cells(r["rect"])
+        demand = 0.0
+        for p in self.placed.values():
+            pw = max([r.get("power") or 0 for r in p.recipes] + [p.m.get("power", 0)])
+            if pw <= 0:
+                continue
+            demand += pw * (1.0 if p.spec.get("always_on", True) else self.util.get(p.uid, 1.0))
+            if not p.cells & covered:
+                self.err("전력 미연결", f"{self._name(p)}({fmt(pw)})가 전력 기둥 범위 밖입니다", p.uid)
+        gen = float(self.L.get("power", {}).get("base", BASE_POWER)) + float(self.L.get("power", {}).get("extra", 0))
+        banks = []
+        for p in self.placed.values():
+            if p.m["id"] != BANK:
+                continue
+            item = p.spec.get("item")
+            fp = self._fuel_power(item)
+            if fp is None:
+                self.err("열에너지 뱅크", f"{self._name(p)}의 item '{item}'은 배터리가 아닙니다", p.uid)
+                continue
+            u = self.util.get(p.uid, 1.0)
+            gen += fp * u
+            banks.append({"uid": p.uid, "item": item, "power": fp * u})
+        self.report["power"] = {"demand": demand, "generated": gen, "banks": banks}
+        if demand > gen + 1e-6:
+            self.err("전력 부족", f"소비 {fmt(demand)} > 발전 {fmt(gen)}")
+
+    def _fuel_power(self, item):
+        for r in self.recipe_list:
+            if item and any(o["item"] == item for o in r.get("outputs") or []) and (r.get("rules") or {}).get("fuel_power"):
+                return float(r["rules"]["fuel_power"])
+        return None
+
+    # -- 6. 지역 -------------------------------------------------------------
+    def _region(self):
+        reg = self.regions.get(self.region)
+        if reg is None:
+            self.err("지역", f"regions.json 에 없는 지역 '{self.region}'")
+            return
+        lim = reg.get("extraction_ppm", {})
+        unlimited = set(reg.get("unlimited", []))
+        used: dict = {}
+        for p in self.placed.values():
+            for r in p.recipes:
+                if r["kind"] != "extract":
+                    continue
+                it = r["outputs"][0]["item"]
+                used[it] = used.get(it, 0) + r["outputs"][0]["qty"] * 60 / r["time_s"]
+        rows = []
+        for it, v in sorted(used.items()):
+            cap = None if it in unlimited else lim.get(it, {}).get("ppm", 0.0)
+            rows.append({"item": it, "ppm": v, "limit": cap})
+            if cap is not None and v > cap + 1e-6:
+                self.err("채취 상한", f"{it} {fmt(v)} PPM > {self.region} 상한 {fmt(cap)} PPM")
+        self.report["extraction"] = rows
+
+    # -- 기타 ----------------------------------------------------------------
+    def _name(self, p):
+        n = (p.m.get("name_ko") or [p.m.get("name_en") or p.m["id"]])[0]
+        return f"{n}[{p.uid}]"
+
+
+def validate_layout(layout: dict, data_dir: Path | None = None) -> dict:
+    recipes, regions = D.load(data_dir)
+    machines = load_machines(data_dir)
+    v = Validator(layout, machines, recipes, regions)
+    res = v.run()
+    res["_validator"] = v
+    return res
+
+
+def render_text(res: dict) -> str:
+    L = ["검증 통과" if res["ok"] else f"검증 실패: 오류 {len(res['errors'])}건"]
+    for i in res["errors"]:
+        L.append("  " + Issue(**i).text())
+    if res["warnings"]:
+        L.append(f"경고 {len(res['warnings'])}건")
+        for i in res["warnings"]:
+            L.append("  " + Issue(**i).text())
+    rep = res["report"]
+    if rep.get("power"):
+        pw = rep["power"]
+        L.append(f"전력: 소비 {fmt(pw['demand'])} / 발전 {fmt(pw['generated'])}")
+    for ln in rep.get("lines", []):
+        conv = ln.get("converted")
+        extra = f", {ENV_KO[conv['kind']]} 영역 변환 {conv['rate'] * 100:.0f}% → {conv['to']}" if conv else ""
+        L.append(f"  {ln['id']}: {ln['item']} {fmt(ln['ppm'])}/{fmt(ln['cap'])} PPM{extra}")
+    for z in rep.get("zones", []):
+        kind = ENV_KO.get(z.get("kind"), "무효")
+        L.append(f"  명회로 영역 {tuple(z['rect'])}: {kind} (명 {z['ming']}, 회 {z['hui']}), 시도당 {z.get('p', 0) * 100:.0f}%")
+    for r in rep.get("extraction", []):
+        L.append(f"  채취 {r['item']}: {fmt(r['ppm'])} / {'-' if r['limit'] is None else fmt(r['limit'])} PPM")
+    return "\n".join(L) + "\n"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="efcli validate", description="배치 검증기")
+    ap.add_argument("layout", type=Path)
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args(argv)
+    layout = json.loads(a.layout.read_text(encoding="utf-8"))
+    res = validate_layout(layout)
+    res.pop("_validator", None)
+    if a.json:
+        print(json.dumps(res, ensure_ascii=False, indent=1, default=list))
+    else:
+        sys.stdout.write(render_text(res))
+    return 0 if res["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
