@@ -11,6 +11,7 @@ cp -r skill/endfield-factory/. "$OUT/"
 cp -r src/endfield_factory "$OUT/scripts/"
 find "$OUT/scripts" -name '__pycache__' -prune -exec rm -rf {} +
 cp data/recipes.json data/regions.json data/machines.json "$OUT/data/"
+cp LICENSE THIRD_PARTY_NOTICES "$OUT/"
 cp examples/*.json "$OUT/examples/"
 mkdir -p "$OUT/examples/layout" && cp examples/layout/*.json examples/layout/*.html "$OUT/examples/layout/"
 # 동작 확인: 패키지 안에서 데모 검증

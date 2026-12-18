@@ -29,5 +29,8 @@ PYTHONPATH=src python3 -m endfield_factory.cli --help
 - `examples/`: 검증 데모와 배치·안내서 예시
 - `docs/`: 설계·조사 기록
 
+## 라이선스
+이 저장소의 코드와 문서는 MIT 라이선스입니다(`LICENSE`, Copyright (c) 2026 JEONG8652). 함께 들어 있는 다른 프로젝트의 고지는 `THIRD_PARTY_NOTICES`에 있습니다.
+
 ## 참고한 프로젝트
 설비 크기·포트 데이터는 [IndustrialPlanner](https://github.com/hsyhhssyy/IndustrialPlanner)에서 가져왔고, 계산 결과는 [endfield-calc](https://github.com/jambochen/endfield-calc)와 대조했습니다. 두 프로젝트 모두 MIT 라이선스이며, 고지 전문은 `THIRD_PARTY_NOTICES`에 있습니다. 게임 데이터의 권리는 원저작자에게 있습니다.
