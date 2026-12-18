@@ -79,7 +79,7 @@ STASH = "storager_1"          # 프로토콜 저장함: 전력이 연결되면 �
 WH_IN, WH_OUT = "loader_1", "unloader_1"            # 창고 입력 포트(창고로 넣음) / 창고 출력 포트(창고에서 꺼냄)
 BUS_SEG, BUS_SRC = "log_hongs_bus", "log_hongs_bus_source"   # 창고 입출력 라인 기초 장치 / 핵심 장치
 WAREHOUSE_DEVICES = CORES | {STASH, WH_IN, WH_OUT, BUS_SEG, BUS_SRC}
-# 파이프는 창고 포트·라인 장치 위를 지날 수 있다(IP allowPipeOverlap)
+# 파이프는 창고 포트·라인 장치 위를 지날 수 있다(IP allowPipeOverlap, 재희 님 확인 2026-12-18)
 PIPE_OVER |= {WH_IN, WH_OUT, BUS_SEG, BUS_SRC}
 
 
@@ -637,7 +637,7 @@ class Validator:
         for mid, key in ((BUS_SEG, "max_sections"), (BUS_SRC, "max_cores")):
             n = len(segs if mid == BUS_SEG else srcs)
             if wl.get(key) is not None and n > wl[key]:
-                self.err("대수 상한", f"{self.machines[mid]['name_ko'][0]} {n}개 > 이 거점 상한 {wl[key]}개(IndustrialPlanner 값)")
+                self.err("대수 상한", f"{self.machines[mid]['name_ko'][0]} {n}개 > 이 거점 상한 {wl[key]}개")
         bus = set(self.warehouse) if wl.get("placement") == "ring" else set()
         for q in srcs + [x for x in segs if x.uid in valid]:
             bus |= q.cells
