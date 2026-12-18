@@ -3,12 +3,13 @@
   efcli rates    목표 PPM → 설비 대수·유량·전력·지역 상한 (python -m endfield_factory.cli rates --help)
   efcli validate layout.json         배치 검증(오류가 있으면 종료 코드 1)
   efcli render   layout.json [-o 접두어]  SVG·좌표표·건설 순서
+  efcli export-ip layout.json [-o out.json] [--test-fixtures]  IndustrialPlanner 청사진 JSON
 """
 from __future__ import annotations
 
 import sys
 
-COMMANDS = ("rates", "validate", "render")
+COMMANDS = ("rates", "validate", "render", "export-ip")
 
 
 def main(argv=None) -> int:
@@ -23,6 +24,8 @@ def main(argv=None) -> int:
         from .validate import main as m
     elif cmd == "render":
         from .render import main as m
+    elif cmd == "export-ip":
+        from .export_ip import main as m
     else:
         print(f"알 수 없는 명령: {cmd} (지원: {', '.join(COMMANDS)})", file=sys.stderr)
         return 2

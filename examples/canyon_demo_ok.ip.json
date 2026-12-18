@@ -1,0 +1,344 @@
+{
+ "schemaVersion": 7,
+ "blueprintId": "b2e885b1-6da0-4ae6-987c-8ae70067de6f",
+ "version": "",
+ "name": "4번 협곡 데모: 페리움 광석 30 → 정련로 2대 → 부품 가공기 → 페리움 부품 30 PPM",
+ "description": "endfield-factory 배치에서 내보냄",
+ "baseId": "valley4_protocol_core",
+ "initialGridPoint": {
+  "x": 0,
+  "y": 0
+ },
+ "entities": {
+  "S1": {
+   "id": "S1",
+   "definitionId": "log_splitter",
+   "position": {
+    "x": 6,
+    "y": 1
+   },
+   "rotation": 0,
+   "config": {},
+   "tags": []
+  },
+  "F1": {
+   "id": "F1",
+   "definitionId": "furnance_1",
+   "position": {
+    "x": 2,
+    "y": 3
+   },
+   "rotation": 0,
+   "config": {
+    "channelRecipes": {
+     "default": "r_furnace_iron_nugget_from_iron_ore_basic"
+    }
+   },
+   "tags": []
+  },
+  "F2": {
+   "id": "F2",
+   "definitionId": "furnance_1",
+   "position": {
+    "x": 8,
+    "y": 3
+   },
+   "rotation": 0,
+   "config": {
+    "channelRecipes": {
+     "default": "r_furnace_iron_nugget_from_iron_ore_basic"
+    }
+   },
+   "tags": []
+  },
+  "C1": {
+   "id": "C1",
+   "definitionId": "log_converger",
+   "position": {
+    "x": 6,
+    "y": 8
+   },
+   "rotation": 0,
+   "config": {},
+   "tags": []
+  },
+  "P1": {
+   "id": "P1",
+   "definitionId": "cmpt_mc_1",
+   "position": {
+    "x": 5,
+    "y": 11
+   },
+   "rotation": 0,
+   "config": {
+    "channelRecipes": {
+     "default": "r_component_iron_cmpt_from_iron_nugget_basic"
+    }
+   },
+   "tags": []
+  },
+  "pole1": {
+   "id": "pole1",
+   "definitionId": "power_diffuser_1",
+   "position": {
+    "x": 6,
+    "y": 4
+   },
+   "rotation": 0,
+   "config": {},
+   "tags": []
+  },
+  "pole2": {
+   "id": "pole2",
+   "definitionId": "power_diffuser_1",
+   "position": {
+    "x": 2,
+    "y": 12
+   },
+   "rotation": 0,
+   "config": {},
+   "tags": []
+  },
+  "line1-1": {
+   "id": "line1-1",
+   "definitionId": "belt_straight_1x1",
+   "position": {
+    "x": 6,
+    "y": 0
+   },
+   "rotation": 90,
+   "config": {},
+   "tags": []
+  },
+  "line2-1": {
+   "id": "line2-1",
+   "definitionId": "belt_straight_1x1",
+   "position": {
+    "x": 5,
+    "y": 1
+   },
+   "rotation": 180,
+   "config": {},
+   "tags": []
+  },
+  "line2-2": {
+   "id": "line2-2",
+   "definitionId": "belt_turn_ccw_1x1",
+   "position": {
+    "x": 4,
+    "y": 1
+   },
+   "rotation": 90,
+   "config": {},
+   "tags": []
+  },
+  "line2-3": {
+   "id": "line2-3",
+   "definitionId": "belt_straight_1x1",
+   "position": {
+    "x": 4,
+    "y": 2
+   },
+   "rotation": 90,
+   "config": {},
+   "tags": []
+  },
+  "line3-1": {
+   "id": "line3-1",
+   "definitionId": "belt_straight_1x1",
+   "position": {
+    "x": 7,
+    "y": 1
+   },
+   "rotation": 0,
+   "config": {},
+   "tags": []
+  },
+  "line3-2": {
+   "id": "line3-2",
+   "definitionId": "belt_turn_cw_1x1",
+   "position": {
+    "x": 8,
+    "y": 1
+   },
+   "rotation": 180,
+   "config": {},
+   "tags": []
+  },
+  "line3-3": {
+   "id": "line3-3",
+   "definitionId": "belt_straight_1x1",
+   "position": {
+    "x": 8,
+    "y": 2
+   },
+   "rotation": 90,
+   "config": {},
+   "tags": []
+  },
+  "line4-1": {
+   "id": "line4-1",
+   "definitionId": "belt_turn_ccw_1x1",
+   "position": {
+    "x": 4,
+    "y": 6
+   },
+   "rotation": 0,
+   "config": {},
+   "tags": []
+  },
+  "line4-2": {
+   "id": "line4-2",
+   "definitionId": "belt_turn_cw_1x1",
+   "position": {
+    "x": 5,
+    "y": 6
+   },
+   "rotation": 180,
+   "config": {},
+   "tags": []
+  },
+  "line4-3": {
+   "id": "line4-3",
+   "definitionId": "belt_straight_1x1",
+   "position": {
+    "x": 5,
+    "y": 7
+   },
+   "rotation": 90,
+   "config": {},
+   "tags": []
+  },
+  "line4-4": {
+   "id": "line4-4",
+   "definitionId": "belt_turn_ccw_1x1",
+   "position": {
+    "x": 5,
+    "y": 8
+   },
+   "rotation": 0,
+   "config": {},
+   "tags": []
+  },
+  "line5-1": {
+   "id": "line5-1",
+   "definitionId": "belt_turn_cw_1x1",
+   "position": {
+    "x": 8,
+    "y": 6
+   },
+   "rotation": 270,
+   "config": {},
+   "tags": []
+  },
+  "line5-2": {
+   "id": "line5-2",
+   "definitionId": "belt_turn_ccw_1x1",
+   "position": {
+    "x": 7,
+    "y": 6
+   },
+   "rotation": 90,
+   "config": {},
+   "tags": []
+  },
+  "line5-3": {
+   "id": "line5-3",
+   "definitionId": "belt_straight_1x1",
+   "position": {
+    "x": 7,
+    "y": 7
+   },
+   "rotation": 90,
+   "config": {},
+   "tags": []
+  },
+  "line5-4": {
+   "id": "line5-4",
+   "definitionId": "belt_turn_cw_1x1",
+   "position": {
+    "x": 7,
+    "y": 8
+   },
+   "rotation": 270,
+   "config": {},
+   "tags": []
+  },
+  "line6-1": {
+   "id": "line6-1",
+   "definitionId": "belt_straight_1x1",
+   "position": {
+    "x": 6,
+    "y": 9
+   },
+   "rotation": 90,
+   "config": {},
+   "tags": []
+  },
+  "line6-2": {
+   "id": "line6-2",
+   "definitionId": "belt_straight_1x1",
+   "position": {
+    "x": 6,
+    "y": 10
+   },
+   "rotation": 90,
+   "config": {},
+   "tags": []
+  },
+  "line7-1": {
+   "id": "line7-1",
+   "definitionId": "belt_straight_1x1",
+   "position": {
+    "x": 6,
+    "y": 14
+   },
+   "rotation": 90,
+   "config": {},
+   "tags": []
+  },
+  "line7-2": {
+   "id": "line7-2",
+   "definitionId": "belt_straight_1x1",
+   "position": {
+    "x": 6,
+    "y": 15
+   },
+   "rotation": 90,
+   "config": {},
+   "tags": []
+  }
+ },
+ "entityOrder": [
+  "S1",
+  "F1",
+  "F2",
+  "C1",
+  "P1",
+  "pole1",
+  "pole2",
+  "line1-1",
+  "line2-1",
+  "line2-2",
+  "line2-3",
+  "line3-1",
+  "line3-2",
+  "line3-3",
+  "line4-1",
+  "line4-2",
+  "line4-3",
+  "line4-4",
+  "line5-1",
+  "line5-2",
+  "line5-3",
+  "line5-4",
+  "line6-1",
+  "line6-2",
+  "line7-1",
+  "line7-2"
+ ],
+ "slotLinks": [],
+ "regions": [],
+ "createdAt": "2026-12-18T11:40:59.000Z",
+ "updatedAt": "2026-12-18T11:40:59.000Z"
+}
