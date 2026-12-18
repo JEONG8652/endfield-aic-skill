@@ -2,7 +2,8 @@
 
   efcli ports  layout.json [--uid U]           설비 포트 목록: 줄이 시작/끝나야 할 '바깥 칸', 방향, 연결 여부
   efcli route  layout.json --from A --to B [--lane belt|pipe] [--item 품목] [--add] [-o out.json]
-               A, B: "<uid>:<포트번호>" | "x,y" | "edge"(가장자리 = 외부 공급/반출)
+               A, B: "<uid>:<포트번호>" | "x,y" | "edge"(가장자리 = 외부 공급/반출. 거점 배치의 벨트는
+               창고: 창고 입출력 라인에 붙일 창고 출력/입력 포트 자리를 함께 골라 줌)
                기존 설비·줄을 피하는 최단 경로(꺾임 적게, 같은 종류와 직각이면 브릿지로 건넘)
   efcli poles  layout.json [--add] [-o out.json] 전력 범위 밖 설비를 덮는 전력 기둥 자리 제안
 
@@ -16,7 +17,7 @@ import sys
 from pathlib import Path
 
 from .layout import Plan, Router
-from .validate import BRIDGES, PIPE_OVER, DIRS, FACES, OPP, POLE, place, validate_layout
+from .validate import BRIDGES, PIPE_OVER, DIRS, FACES, OPP, POLE, WH_IN, WH_OUT, place, validate_layout
 
 FACE_KO = {"N": "북", "E": "동", "S": "남", "W": "서"}
 
@@ -76,6 +77,38 @@ def _edges(v, W, H) -> list:
         return out
     return ([((x, 0), "S") for x in range(W)] + [((x, H - 1), "N") for x in range(W)]
             + [((0, y), "E") for y in range(H)] + [((W - 1, y), "W") for y in range(H)])
+
+
+def _port_spots(v, mid: str, machines: dict, W: int, H: int, blocked: set) -> dict:
+    """창고 포트(3×1)를 창고 입출력 라인에 붙일 수 있는 자리. {(바깥 칸, 포트 방향): (spec, 차지 칸)}.
+    포트 반대쪽 변 3칸이 모두 라인에 맞닿고, 차지 칸이 부지 안의 빈 칸인 자리."""
+    bus = getattr(v, "bus_cells", set())
+    out = {}
+    if not bus:
+        return out
+    near = {(c[0] + dx, c[1] + dy) for c in bus for dx, dy in DIRS.values()} - bus
+    m = machines[mid]
+    for rot in (0, 90, 180, 270):
+        w, h = (m["h"], m["w"]) if rot % 180 else (m["w"], m["h"])
+        seen = set()
+        for cx, cy in near:
+            for ox in range(w):
+                for oy in range(h):
+                    x, y = cx - ox, cy - oy
+                    if (x, y) in seen:
+                        continue
+                    seen.add((x, y))
+                    if x < 0 or y < 0 or x + w > W or y + h > H:
+                        continue
+                    p = place("p", m, {"x": x, "y": y, "rot": rot})
+                    if p.cells & blocked:
+                        continue
+                    port = p.ports[0]
+                    dx, dy = DIRS[OPP[port["face"]]]
+                    edge = [c for c in p.cells if (c[0] + dx, c[1] + dy) not in p.cells]
+                    if all((c[0] + dx, c[1] + dy) in bus for c in edge):
+                        out[(tuple(port["out_cell"]), port["face"])] = ({"id": mid, "x": x, "y": y, "rot": rot}, p.cells)
+    return out
 
 
 def _router(layout: dict, v, keep_free=()):
@@ -141,7 +174,21 @@ def route(layout: dict, src: str, dst: str, lane: str | None = None, max_expand:
     keep = {c for c in (a, b) if c != "edge"}
     r, W, H = _router(layout, v, keep)
     plan = Plan("__new__", "", lane, "x", "x", 0.0)
-    edges = _edges(v, W, H)
+    spots = None
+    if v.base and lane == "belt" and "edge" in (a, b):
+        # 거점 배치의 벨트: 외부 대신 창고 포트. 출발이면 창고 출력 포트, 도착이면 창고 입력 포트 자리를 고른다
+        mid = WH_OUT if a == "edge" else WH_IN
+        spots = _port_spots(v, mid, v.machines, W, H, set(r.blocked) | set(r.cells))
+        if not spots:
+            raise HelperError("창고 포트를 붙일 자리가 없습니다. 무릉은 창고 입출력 핵심 장치(log_hongs_bus_source)와 "
+                              "기초 장치(log_hongs_bus)를 먼저 놓으세요. 4번 협곡은 테두리 라인 옆 첫 줄(y = 0)이 비어 있어야 합니다")
+        for _, cells in spots.values():
+            r.blocked |= cells        # 포트 자리 위로는 벨트를 깔지 않는다
+        for (c, f) in spots:
+            r.blocked.discard(c)
+        edges = [(c, f) for (c, f) in spots] if a == "edge" else [(c, OPP[f]) for (c, f) in spots]
+    else:
+        edges = _edges(v, W, H)
     if not edges:
         raise HelperError("외부 공급·반출을 이을 가장자리 칸이 없습니다")
     if a == "edge":
@@ -150,7 +197,15 @@ def route(layout: dict, src: str, dst: str, lane: str | None = None, max_expand:
         starts = [(a, a_face)]
     else:
         starts = [(a, f) for f in FACES]
-    if b == "edge":
+    if b == "edge" and spots is not None:
+        ends = {c for c, _ in edges}
+
+        def goal(c, h):
+            return c in ends
+
+        def hfun(c):
+            return min(abs(c[0] - e[0]) + abs(c[1] - e[1]) for e in ends)
+    elif b == "edge":
         exits = {(c, OPP[d]) for c, d in edges}   # 바깥을 보고 끝남
 
         def goal(c, h):
@@ -181,11 +236,20 @@ def route(layout: dict, src: str, dst: str, lane: str | None = None, max_expand:
     if res is None:
         raise HelperError("경로 없음: 막힌 칸·다른 줄·빈 포트 앞 칸을 피해서는 이을 수 없습니다. 설비를 옮기거나 간격을 넓히세요")
     path, bridges = res
+    port = None
+    if spots is not None:
+        if a == "edge":
+            port = next((s for (c, f), (s, cells) in spots.items() if c == tuple(path[0])), None)
+        else:
+            port = next((s for (c, f), (s, cells) in spots.items() if c == tuple(path[-1])
+                         and not (cells & {tuple(q) for q in path})), None)
+        if port is None:
+            raise HelperError("창고 포트 자리와 경로를 맞추지 못했습니다")
     turns = sum(1 for i in range(1, len(path) - 1)
                 if (path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]) != (path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]))
     return {"lane": lane, "path": [list(c) for c in path], "bridges": [list(c) for c in bridges],
-            "from_external": a == "edge", "to_external": b == "edge", "length": len(path), "turns": turns,
-            "runs": runs(path)}
+            "from_external": a == "edge" and port is None, "to_external": b == "edge" and port is None,
+            "warehouse_port": port, "length": len(path), "turns": turns, "runs": runs(path)}
 
 
 def runs(path) -> list[str]:
@@ -218,6 +282,13 @@ def add_route(layout: dict, res: dict, item: str, line_id: str | None = None, ra
             ln["rate"] = rate
     if res["to_external"]:
         ln["to"] = "external"
+    port = res.get("warehouse_port")
+    if port:   # 창고 포트도 함께 놓는다(창고에서 꺼내는 줄의 rate 는 줄에 적음)
+        n = sum(1 for m in layout.get("machines", []) if m["id"] == port["id"])
+        tag = "창고출력" if port["id"] == WH_OUT else "창고입력"
+        layout.setdefault("machines", []).append({"uid": f"{tag}{n + 1}", **port})
+        if port["id"] == WH_OUT and rate is not None:
+            ln["rate"] = rate
     layout.setdefault(kind, []).append(ln)
     n = sum(1 for m in layout.get("machines", []) if m["id"] in BRIDGES)
     have = {(m["x"], m["y"]) for m in layout.get("machines", []) if m["id"] in BRIDGES}

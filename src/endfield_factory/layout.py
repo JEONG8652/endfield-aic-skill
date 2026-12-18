@@ -41,8 +41,8 @@ from itertools import product
 from pathlib import Path
 
 from . import data as D
-from .validate import (BELT_PPM, BRIDGES, DIRS, FACES, OPP, PIPE_PPM, POLE, UPKEEP_GROUP, has_upkeep_port, load_machines, place, upkeep_key,
-                       validate_layout)
+from .validate import (BELT_PPM, BRIDGES, BUS_SEG, BUS_SRC, DIRS, FACES, OPP, PIPE_PPM, POLE, UPKEEP_GROUP, WH_IN, WH_OUT,
+                       has_upkeep_port, load_machines, place, upkeep_key, validate_layout)
 
 CAP = {"belt": BELT_PPM, "pipe": PIPE_PPM}
 EPS = 1e-6
@@ -583,14 +583,17 @@ def _ports(inst, machines):
     return p
 
 
-def route_all(insts, plans, machines, W, H, blocked, ext_faces=None):
-    """ext_faces: 외부 공급·반출을 허용할 면 {"N","S","E","W"}(None 이면 네 면). 4번 협곡 거점은 창고 입출력 라인 쪽만."""
+def route_all(insts, plans, machines, W, H, blocked, ext_faces=None, port_row=None, port_xmax=None):
+    """ext_faces: 외부 공급·반출을 허용할 면 {"N","S","E","W"}(None 이면 네 면). 4번 협곡 거점은 창고 입출력 라인 쪽만.
+    port_row: 거점 배치에서 창고 포트를 놓을 줄(y). 그 줄과 위쪽(창고 입출력 라인)은 벨트가 지나지 않고,
+    창고와 오가는 벨트는 port_row + 1 칸에서 시작·끝난다(나중에 그 위에 창고 출력/입력 포트를 붙임). 포트끼리 3칸 이상 떨어짐."""
     by = {i.uid: i for i in insts}
     placed = {i.uid: _ports(i, machines) for i in insts}
     blocked = set(blocked)
     for p in placed.values():
         blocked |= p.cells
-    router = Router(W, H, blocked)
+    strip = {(x, y) for x in range(W) for y in range(port_row + 1)} if port_row is not None else set()
+    router = Router(W, H, blocked | strip, strip)
     used = set()
     # 포트 고르기: 상대 쪽에 가까운 포트부터
     def centre(uid):
@@ -625,7 +628,39 @@ def route_all(insts, plans, machines, W, H, blocked, ext_faces=None):
     def to_border(c):
         return min(d for f, d in (("S", H - 1 - c[1]), ("N", c[1]), ("W", c[0]), ("E", W - 1 - c[0])) if f in faces)
 
+    xmax = min(W - 2, port_xmax if port_xmax is not None else W - 2)
+
+    def port_xs(pl):   # 이미 놓인 창고 포트 자리(x)
+        xs = []
+        for q in plans:
+            if q is pl or q.lane != "belt" or not q.path:
+                continue
+            if q.src == "ext":
+                xs.append(q.path[0][0])
+            if q.dst == "ext":
+                xs.append(q.path[-1][0])
+        return xs
+
+    def port_cells(pl):
+        xs = port_xs(pl)
+        return [x for x in range(1, xmax + 1) if all(abs(x - u) >= 3 for u in xs)]
+
     def endpoints(pl):
+        if port_row is not None and pl.lane == "belt" and "ext" in (pl.src, pl.dst):
+            y = port_row + 1
+            ok = set(port_cells(pl))
+            if pl.src == "ext":
+                port = placed[pl.dst].ports[pl.dst_port]
+                end, exit_h = port["out_cell"], OPP[port["face"]]
+                goal = lambda c, h, e=end, x=exit_h: c == e and h != OPP[x]
+                hfun = lambda c, e=end: abs(c[0] - e[0]) + abs(c[1] - e[1])
+                starts = sorted([((x, y), "S") for x in ok], key=lambda s: hfun(s[0]))[:24]
+            else:
+                port = placed[pl.src].ports[pl.src_port]
+                starts = [(port["out_cell"], port["face"])]
+                goal = lambda c, h: c[1] == y and h == "N" and c[0] in ok
+                hfun = lambda c: abs(c[1] - y) + (0 if c[0] in ok else 1)
+            return starts, goal, hfun
         if pl.src != "ext":
             port = placed[pl.src].ports[pl.src_port]
             starts = [(port["out_cell"], port["face"])]
@@ -738,14 +773,14 @@ def place_poles(insts, placed, router, machines, recipes, W, H):
 # ---------------------------------------------------------------------------
 
 def layout_unit(insts, plans, machines, recipes, region, gx, gy, area=None, n_candidates=None, time_cap=300.0,
-                ext_faces=None):
+                ext_faces=None, port_row=None, port_xmax=None):
     """단계 배정(ASAP/ALAP) × 단계 안 순서 후보를 실제로 배선해 보고 가장 나은 것을 고른다.
     비용 = 브릿지 6 + 벨트·파이프 칸 수 + 면적 0.05.
     후보 수는 줄 수에 따라 정한다(같은 입력이면 같은 결과). 큰 배치는 후보 하나에 몇 초씩 걸려 줄을 줄인다.
     time_cap 은 비정상적으로 오래 걸릴 때만 끊는 안전장치."""
     if n_candidates is None:
         n_candidates = max(6, min(40, 600 // max(1, len(plans))))
-    top, side = 2, 1
+    top, side = (2 if port_row is None else port_row + 3), 1
     blocked = set()
     for b in (area or {}).get("blocked", []):
         blocked |= {(x, y) for x in range(b["x"], b["x"] + b.get("w", 1)) for y in range(b["y"], b["y"] + b.get("h", 1))}
@@ -766,7 +801,7 @@ def layout_unit(insts, plans, machines, recipes, region, gx, gy, area=None, n_ca
                     continue
                 W, H = area["w"], area["h"]
             try:
-                placed, router = route_all(insts, plans, machines, W, H, blocked, ext_faces)
+                placed, router = route_all(insts, plans, machines, W, H, blocked, ext_faces, port_row, port_xmax)
                 poles = place_poles(insts, placed, router, machines, recipes, W, H)
             except LayoutError as e:
                 last_err = e
@@ -839,6 +874,16 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
     insts, g = build_units(req, recipes, machines)
     if ext_faces and g > 1:
         ext_faces = {"N"} & ext_faces   # 한 줄로 복제하므로 북쪽만(서쪽은 첫 단위만 닿음)
+    port_row = port_xmax = None
+    if base:
+        # 창고 포트 줄: 4번 협곡은 테두리 라인 바로 안쪽(y = 0), 무릉은 북쪽에 라인(핵심 장치 + 기초 장치, 높이 4)을 깔고 그 아래(y = 4)
+        wl = base.get("warehouse_line") or {}
+        if wl.get("placement") == "ring":
+            port_row, ext_faces = 0, {"N"}
+            port_xmax = max(c["x"] + c["w"] for c in wl.get("cells", []) if c["y"] < 0) - 2
+        else:
+            port_row = 4
+            port_xmax = _bus_cover(base, machines) - 2
     last_err = None
     for gx, gy in ((2, 4), (3, 6), (4, 8), (5, 11), (6, 14)):
         for i in insts:
@@ -846,7 +891,8 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
         try:
             plans = wiring(insts, machines)
             unit_area = None if (area and g > 1) else area
-            unit = layout_unit(insts, plans, machines, recipes, region, gx, gy, unit_area, ext_faces=ext_faces)
+            unit = layout_unit(insts, plans, machines, recipes, region, gx, gy, unit_area, ext_faces=ext_faces,
+                               port_row=port_row, port_xmax=port_xmax)
         except LayoutError as e:
             last_err = e
             continue
@@ -858,9 +904,18 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
             if {e["code"] for e in res["errors"]} <= NON_GEOMETRIC:
                 break    # 간격을 넓혀도 바뀌지 않는 오류
             continue
-        lay = replicate(unit, g, area["w"] if area else None, one_row=bool(ext_faces))
+        lay = replicate(unit, g, area["w"] if area else None, one_row=bool(ext_faces) or port_row is not None)
         if base:
+            if lay["area"]["w"] > area["w"] or lay["area"]["h"] > area["h"]:
+                last_err = LayoutError(f"복제한 배치({lay['area']['w']}×{lay['area']['h']})가 부지를 넘습니다")
+                continue
             lay["base"] = base["id"]
+            lay["area"] = {"w": area["w"], "h": area["h"], "blocked": area.get("blocked", [])}
+            try:
+                attach_warehouse(lay, base, machines, port_row)
+            except LayoutError as e:
+                last_err = e
+                continue
         if req.get("name"):
             lay["name"] = req["name"]
         if req.get("power"):
@@ -879,6 +934,70 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
             return lay, info
         last_err = LayoutError("; ".join(f"[{e['code']}] {e['msg']}" for e in res["errors"][:3]))
     raise LayoutError(f"배치 실패: {last_err}")
+
+
+def _bus_cover(base, machines) -> int:
+    """무릉 초안의 창고 입출력 라인이 덮는 폭: 핵심 장치(4) + 기초 장치(8) × 개수(부지 폭과 상한 안)."""
+    W = base["size"]["w"]
+    src_w = machines[BUS_SRC]["w"]
+    seg_len = machines[BUS_SEG]["h"]
+    n = min((base.get("warehouse_line") or {}).get("max_sections", 99), (W - src_w) // seg_len)
+    return src_w + seg_len * n
+
+
+def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int) -> None:
+    """초안의 외부 벨트를 창고 포트로 바꾸고(무릉은 라인도 깔고) 코어를 빈 자리에 놓는다."""
+    ms = lay["machines"]
+    xs = []
+    n_in = n_out = 0
+    for ln in lay["belts"]:
+        if ln.get("from") == "external":
+            x, y = ln["path"][0]
+            n_out += 1
+            ms.append({"uid": f"창고출력{n_out}", "id": WH_OUT, "x": x - 1, "y": port_row, "rot": 0})
+            ln.pop("from")
+            xs.append(x)
+        if ln.get("to") == "external":
+            x, y = ln["path"][-1]
+            n_in += 1
+            ms.append({"uid": f"창고입력{n_in}", "id": WH_IN, "x": x - 1, "y": port_row, "rot": 180})
+            ln.pop("to")
+            xs.append(x)
+    wl = base.get("warehouse_line") or {}
+    if wl.get("placement") != "ring" and xs:
+        src_w = machines[BUS_SRC]["w"]
+        seg_len = machines[BUS_SEG]["h"]
+        ms.append({"uid": "창고핵심", "id": BUS_SRC, "x": 0, "y": 0, "rot": 0})
+        need = max(xs) + 2
+        k = 0
+        while src_w + seg_len * k < need:
+            ms.append({"uid": f"창고기초{k + 1}", "id": BUS_SEG, "x": src_w + seg_len * k, "y": 0, "rot": 90})
+            k += 1
+        if k > wl.get("max_sections", 99) or src_w + seg_len * k > lay["area"]["w"]:
+            raise LayoutError("창고 입출력 라인이 부지 폭이나 기초 장치 상한을 넘습니다")
+    # 코어(9×9): 부지 안 빈 자리(오른쪽 아래부터)
+    core = base.get("core")
+    if not core:
+        return
+    occ = set()
+    for m in ms:
+        p = place(m["uid"], machines[m["id"]], m)
+        occ |= p.cells
+        occ |= {tuple(port["out_cell"]) for port in p.ports}
+    for kind in ("belts", "pipes"):
+        for ln in lay.get(kind, []):
+            occ |= {tuple(c) for c in ln["path"]}
+    for pole in lay.get("poles", []):
+        occ |= {(pole["x"] + i, pole["y"] + j) for i in range(2) for j in range(2)}
+    cw, ch = machines[core]["w"], machines[core]["h"]
+    W, H = lay["area"]["w"], lay["area"]["h"]
+    for y in range(H - ch, port_row, -1):
+        for x in range(W - cw, -1, -1):
+            cells = {(x + i, y + j) for i in range(-1, cw + 1) for j in range(-1, ch + 1)}   # 한 칸 여유
+            if not cells & occ:
+                ms.append({"uid": "코어", "id": core, "x": x, "y": y, "rot": 0})
+                return
+    raise LayoutError("코어(9×9)를 놓을 빈 자리가 없습니다")
 
 
 NON_GEOMETRIC = {"전력 부족", "처리량 초과", "품목 불일치", "미연결 입력", "미연결 출력", "열에너지 뱅크"}

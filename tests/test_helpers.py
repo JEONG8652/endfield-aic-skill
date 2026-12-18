@@ -113,11 +113,17 @@ class TestPipeOverBelt(unittest.TestCase):
 class TestBase(unittest.TestCase):
     """거점(data/bases.json): (a) 부지 크기, (b) 테두리에는 줄만, (c) 4번 협곡 외부 줄은 창고 입출력 라인에서만."""
 
+    CORE = {"valley4_refugee_shelter": ("sp_sub_hub_1", 30), "valley4_protocol_core": ("sp_hub_1", 60),
+            "무릉성": ("sp_hub_1", 70)}
+
     def lay(self, base, **kw):
         L = copy.deepcopy(BASE)
         L.pop("area")
         L["base"] = base
         L.update(kw)
+        if base in self.CORE:   # 코어는 뺄 수 없다(재희 님 2026-12-18)
+            mid, xy = self.CORE[base]
+            L["machines"].append({"uid": "코어", "id": mid, "x": xy, "y": xy})
         return L
 
     def codes(self, L):
@@ -144,22 +150,37 @@ class TestBase(unittest.TestCase):
             L["poles"].append({"x": p["x"], "y": p["y"]})
         res = validate_layout(L)
         self.assertTrue(res["ok"], res["errors"])
-        ext = [ln for ln in L["belts"] if ln.get("from") == "external" or ln.get("to") == "external"]
-        self.assertEqual({tuple(ln["path"][0] if ln.get("from") == "external" else ln["path"][-1])[1] for ln in ext}, {0})
-        # 남쪽 가장자리에서 들어오는 외부 공급은 오류
-        bad = copy.deepcopy(L)
-        bad["belts"][0]["path"] = [[x, 39] for x in range(0, 3)]
-        bad["belts"][0]["to"] = "external"
-        self.assertIn("창고 라인 밖", self.codes(bad))
-        # 창고 입출력 라인 칸(테두리 북쪽 y=-4..-1)은 지날 수 없음, 다른 테두리는 지날 수 있음
+        # 거점 배치의 벨트 edge → 창고 포트(4번 협곡: 테두리 라인 바로 안쪽 y = 0)
+        ports = [m for m in L["machines"] if m["id"] in ("loader_1", "unloader_1")]
+        self.assertEqual(sorted(m["id"] for m in ports), ["loader_1", "unloader_1"])
+        self.assertEqual({m["y"] for m in ports}, {0})
+        self.assertFalse([ln for ln in L["belts"] if "from" in ln or "to" in ln])
+        self.assertEqual(res["report"]["warehouse"]["in_ppm"], {"페리움 부품": 30})
+        # 벨트 외부(external)는 거점 배치에서 오류
         bad = copy.deepcopy(L)
         bad["belts"].append({"id": "t", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
-                             "path": [[5, 0], [5, -1]]})
+                             "path": [[x, 0] for x in range(20, 22)]})
+        self.assertIn("창고 포트 없음", self.codes(bad))
+        # 라인에 안 붙은 창고 포트
+        bad = copy.deepcopy(L)
+        next(m for m in bad["machines"] if m["id"] == "unloader_1")["y"] = 1
+        self.assertIn("창고 포트 미부착", self.codes(bad))
+        # 최종 생산품이 창고로 안 들어가면 오류
+        bad = copy.deepcopy(L)
+        bad["machines"] = [m for m in bad["machines"] if m["id"] != "loader_1"]
+        self.assertIn("창고 미반입", self.codes(bad))
+        # 코어는 뺄 수 없음
+        bad = copy.deepcopy(L)
+        bad["machines"] = [m for m in bad["machines"] if m["uid"] != "코어"]
+        self.assertIn("코어 없음", self.codes(bad))
+        bad["machines"].append({"uid": "코어", "id": "sp_hub_1", "x": 30, "y": 30})
+        self.assertIn("코어 종류", self.codes(bad))
+        # 창고 입출력 라인 칸(테두리 북쪽 y=-4..-1)은 지날 수 없음, 다른 테두리는 지날 수 있음
+        bad = copy.deepcopy(L)
+        used = {m["x"] + i for m in ports for i in range(3)}
+        x = next(x for x in range(1, 39) if x not in used)
+        bad["belts"].append({"id": "t", "item": "페리움 광석", "path": [[x, 0], [x, -1]]})
         self.assertIn("막힌 칸", self.codes(bad))
-        ok = copy.deepcopy(L)
-        ok["belts"].append({"id": "t", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
-                            "path": [[x, 0] for x in range(20, 22)]})
-        self.assertNotIn("창고 라인 밖", self.codes(ok))
         ring = copy.deepcopy(L)
         ring["belts"].append({"id": "r", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
                               "path": [[30, 0]] + [[30, y] for y in range(1, 40)] + [[30, 40], [30, 41], [31, 41], [31, 40]]
@@ -176,14 +197,27 @@ class TestBase(unittest.TestCase):
         L = self.lay("valley4_protocol_core")
         r = Hp.route(L, "edge", "F1:0")
         start = r["path"][0]
-        self.assertTrue(start[1] == 0 or start[0] == 0, start)
-        # 무릉: 창고 입출력 라인을 부지 안 어디든 놓으므로 외부 끝 위치 제한 없음
+        self.assertTrue(start[1] == 1 or start[0] == 1, start)     # 북쪽(y=0) 또는 서쪽(x=0) 포트의 바깥 칸
+        self.assertEqual(r["warehouse_port"]["id"], "unloader_1")
+        # 무릉: 라인(핵심 장치 + 기초 장치)을 직접 놓고 거기에 포트를 붙인다
         W = self.lay("무릉성", region="무릉")
-        W["belts"] = [{"id": "x", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
-                       "path": [[40, 40], [41, 40]]}]
-        self.assertNotIn("창고 라인 밖", self.codes(W))
+        with self.assertRaises(Hp.HelperError):
+            Hp.route(W, "edge", "F1:0")
+        W["machines"] += [{"uid": "핵심", "id": "log_hongs_bus_source", "x": 0, "y": 20},
+                          {"uid": "기초", "id": "log_hongs_bus", "x": 4, "y": 20, "rot": 90}]
+        Hp.add_route(W, Hp.route(W, "edge", "F1:0"), "페리움 광석", rate=30)
+        port = next(m for m in W["machines"] if m["id"] == "unloader_1")
+        self.assertNotIn("창고 포트 미부착", self.codes(W))
+        self.assertTrue(port["y"] in (19, 24) or port["x"] == 12, port)
+        # 핵심 장치에 이어지지 않은 기초 장치, 상한
+        bad = copy.deepcopy(W)
+        bad["machines"].append({"uid": "기초2", "id": "log_hongs_bus", "x": 40, "y": 40})
+        self.assertIn("창고 라인 끊김", self.codes(bad))
+        bad = copy.deepcopy(W)
+        bad["machines"] += [{"uid": f"핵심{k}", "id": "log_hongs_bus_source", "x": 4 * k, "y": 60} for k in range(2, 4)]
+        self.assertIn("대수 상한", self.codes(bad))
         # 무릉 테두리는 10칸
-        W["belts"][0]["path"] = [[x, -10] for x in range(3)]
+        W["belts"] = [{"id": "x", "item": "페리움 광석", "path": [[x, -10] for x in range(3)]}]
         self.assertNotIn("영역 밖", self.codes(W))
         W["belts"][0]["path"] = [[x, -11] for x in range(3)]
         self.assertIn("영역 밖", self.codes(W))

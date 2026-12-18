@@ -81,6 +81,22 @@ class LayoutTest(unittest.TestCase):
     def test_seed_loop(self):
         self.check("muleung_seed_loop")
 
+    def test_base_warehouse_and_core(self):
+        """거점 초안: 외부 벨트 대신 창고 포트(4번 협곡은 테두리 라인 옆, 무릉은 라인을 직접 깜)와 코어."""
+        for base, region, core in (("valley4_refugee_shelter", "4번 협곡", "sp_sub_hub_1"), ("무릉성", "무릉", "sp_hub_1")):
+            r = dict(req("canyon_battery_6"), base=base, region=region)
+            lay, info = L.auto_layout(r)
+            res = validate_layout(lay)
+            self.assertTrue(res["ok"], [e["msg"] for e in res["errors"]])
+            ids = [m["id"] for m in lay["machines"]]
+            self.assertEqual(ids.count(core), 1)
+            self.assertIn("loader_1", ids)
+            self.assertIn("unloader_1", ids)
+            self.assertFalse([ln for ln in lay["belts"] if "from" in ln or "to" in ln])
+            if region == "무릉":
+                self.assertIn("log_hongs_bus_source", ids)
+            self.assertTrue(res["report"]["warehouse"]["in_ppm"])
+
     def test_deterministic(self):
         a, _ = L.auto_layout(req("canyon_battery_6"))
         b, _ = L.auto_layout(req("canyon_battery_6"))

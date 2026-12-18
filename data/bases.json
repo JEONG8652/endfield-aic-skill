@@ -58,7 +58,8 @@
      }
     ],
     "note": "테두리에 기본 설치. 칸은 IP builtinEntities(log_hongs_bus 4×8, 원천 4×4) 위치에서 계산"
-   }
+   },
+   "core": "sp_hub_1"
   },
   {
    "region": "4번 협곡",
@@ -92,7 +93,8 @@
      }
     ],
     "note": "테두리에 기본 설치. 칸은 IP builtinEntities(log_hongs_bus 4×8, 원천 4×4) 위치에서 계산"
-   }
+   },
+   "core": "sp_sub_hub_1"
   },
   {
    "region": "4번 협곡",
@@ -126,7 +128,8 @@
      }
     ],
     "note": "테두리에 기본 설치. 칸은 IP builtinEntities(log_hongs_bus 4×8, 원천 4×4) 위치에서 계산"
-   }
+   },
+   "core": "sp_sub_hub_1"
   },
   {
    "region": "4번 협곡",
@@ -160,7 +163,8 @@
      }
     ],
     "note": "테두리에 기본 설치. 칸은 IP builtinEntities(log_hongs_bus 4×8, 원천 4×4) 위치에서 계산"
-   }
+   },
+   "core": "sp_sub_hub_1"
   },
   {
    "region": "무릉",
@@ -182,8 +186,11 @@
    ],
    "warehouse_line": {
     "placement": "anywhere",
-    "note": "부지 안 어디든 직접 설치"
-   }
+    "note": "부지 안 어디든 직접 설치",
+    "max_sections": 25,
+    "max_cores": 2
+   },
+   "core": "sp_hub_1"
   },
   {
    "region": "무릉",
@@ -205,8 +212,11 @@
    ],
    "warehouse_line": {
     "placement": "anywhere",
-    "note": "부지 안 어디든 직접 설치"
-   }
+    "note": "부지 안 어디든 직접 설치",
+    "max_sections": 12,
+    "max_cores": 2
+   },
+   "core": "sp_sub_hub_1"
   },
   {
    "region": "무릉",
@@ -228,8 +238,11 @@
    ],
    "warehouse_line": {
     "placement": "anywhere",
-    "note": "부지 안 어디든 직접 설치"
-   }
+    "note": "부지 안 어디든 직접 설치",
+    "max_sections": 12,
+    "max_cores": 2
+   },
+   "core": "sp_sub_hub_1"
   },
   {
    "region": "무릉",
@@ -251,8 +264,11 @@
    ],
    "warehouse_line": {
     "placement": "anywhere",
-    "note": "부지 안 어디든 직접 설치"
-   }
+    "note": "부지 안 어디든 직접 설치",
+    "max_sections": 12,
+    "max_cores": 2
+   },
+   "core": "sp_sub_hub_1"
   },
   {
    "region": "무릉",
@@ -275,8 +291,11 @@
    "history": "IP 커밋 29965e45(2026-11-25)에서 50×50 → 65×65로 정정",
    "warehouse_line": {
     "placement": "anywhere",
-    "note": "부지 안 어디든 직접 설치"
-   }
+    "note": "부지 안 어디든 직접 설치",
+    "max_sections": 35,
+    "max_cores": 3
+   },
+   "core": "sp_sub_hub_1"
   }
  ]
 }

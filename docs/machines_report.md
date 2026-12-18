@@ -72,7 +72,9 @@ IP 커밋: `46b04917` / 설비 69개 (치트·농지·울타리·시험용 제�
 
 ## 원본 md에 없는 IP 설비(이름 대응 없음)
 
-`storager_1`, `log_hongs_bus`, `log_hongs_bus_source`, `unloader_1`, `belt_turn_cw_1x1`, `belt_turn_ccw_1x1`, `pipe_turn_cw_1x1`, `pipe_turn_ccw_1x1`, `udpipe_loader_1`, `udpipe_unloader_1`, `loader_1`, `sp_hub_1`, `sp_sub_hub_1`, `udpipe_loader_2`, `udpipe_unloader_2`, `liquid_storager_1`, `gas_storager_1`, `dumper_1`, `squirter_1`, `wonder_supply_port_1`
+`belt_turn_cw_1x1`, `belt_turn_ccw_1x1`, `pipe_turn_cw_1x1`, `pipe_turn_ccw_1x1`, `udpipe_loader_1`, `udpipe_unloader_1`, `udpipe_loader_2`, `udpipe_unloader_2`, `liquid_storager_1`, `gas_storager_1`, `dumper_1`, `squirter_1`, `wonder_supply_port_1`
+
+창고·코어 7종(`sp_hub_1` 프로토콜 코어, `sp_sub_hub_1` 서브 코어, `storager_1` 프로토콜 저장함, `loader_1` 창고 입력 포트, `unloader_1` 창고 출력 포트, `log_hongs_bus` 창고 입출력 라인 기초 장치, `log_hongs_bus_source` 창고 입출력 핵심 장치)은 재희 님이 알려 준 정식 명칭을 붙였습니다(2026-12-18).
 
 ## 명세 §6 게임 확인 요청(크기·포트·범위)
 

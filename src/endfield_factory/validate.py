@@ -72,6 +72,15 @@ NODE_BASE = "wuling_protocol_core"   # 정수 노드는 무릉성에서만 잇�
 # 재희 님 확인 2026-12-18: 양수기·암관·기체 수집기·오염수 처리기·저장 탱크·분류기·합류기·파이프 컨트롤 포트.
 # 정수 노드에 잇는 암관은 부지 안
 RING_TAG = "OuterRingAllowed"
+# 창고·코어(재희 님 확인 2026-12-18). 같은 지역(무릉 / 4번 협곡)의 모든 거점이 창고 하나를 공유한다.
+CORE_MAIN, CORE_SUB = "sp_hub_1", "sp_sub_hub_1"     # 프로토콜 코어 / 서브 코어(9×9, 거점마다 1개, 뺄 수 없음)
+CORES = {CORE_MAIN, CORE_SUB}
+STASH = "storager_1"          # 프로토콜 저장함: 전력이 연결되면 받은 것을 창고로 원격 전송(창고에서 받지는 못함)
+WH_IN, WH_OUT = "loader_1", "unloader_1"            # 창고 입력 포트(창고로 넣음) / 창고 출력 포트(창고에서 꺼냄)
+BUS_SEG, BUS_SRC = "log_hongs_bus", "log_hongs_bus_source"   # 창고 입출력 라인 기초 장치 / 핵심 장치
+WAREHOUSE_DEVICES = CORES | {STASH, WH_IN, WH_OUT, BUS_SEG, BUS_SRC}
+# 파이프는 창고 포트·라인 장치 위를 지날 수 있다(IP allowPipeOverlap)
+PIPE_OVER |= {WH_IN, WH_OUT, BUS_SEG, BUS_SRC}
 
 
 # ---------------------------------------------------------------------------
@@ -214,6 +223,7 @@ class Validator:
     def run(self) -> dict:
         self._place()
         self._grid()
+        self._warehouse_geom()
         self._recipes()
         self._connect()
         self._flows()
@@ -423,7 +433,8 @@ class Validator:
             for r in p.recipes:
                 counts[r["machine"]] = counts.get(r["machine"], 0) + 1
             counts["#" + m["id"]] = counts.get("#" + m["id"], 0) + 1
-            if m["id"] not in LOGISTIC_NODES | BRIDGES | SPAWNERS | CONDUIT_IN | CONDUIT_OUT | {VAPORIZER, POLE, BANK, PURIFIER_NODE} \
+            if m["id"] not in LOGISTIC_NODES | BRIDGES | SPAWNERS | CONDUIT_IN | CONDUIT_OUT | WAREHOUSE_DEVICES \
+                    | {VAPORIZER, POLE, BANK, PURIFIER_NODE} \
                     and m["ports"] and not p.recipes and not p.spec.get("idle"):
                 self.warn("레시피 미지정", f"{self._name(p)}에 recipe 가 없습니다(흐름 계산에서 제외)", p.uid)
         self._node_conduits()
@@ -492,7 +503,15 @@ class Validator:
             ln["src"] = self._match(ln, start, out_at, "output", spec.get("from"))
             ln["dst"] = self._match(ln, end, in_at, "input", spec.get("to"))
             for end_cell, which in ((start, "src"), (end, "dst")):
-                if ln[which] == "external":
+                if ln[which] != "external":
+                    continue
+                if self.base and ln["lane"] == "belt":
+                    what = "공급" if which == "src" else "반출"
+                    self.err("창고 포트 없음", f"{ln['id']}: 거점 배치에서는 벨트를 외부(external)로 {what}할 수 없습니다", ln["id"], [end_cell],
+                             "창고에서 꺼낼 때는 창고 출력 포트(unloader_1)나 코어 출력 포트에서 시작하고, 창고로 넣을 때는 "
+                             "창고 입력 포트(loader_1)·코어 입력 포트·프로토콜 저장함(storager_1)에서 끝내세요. "
+                             "창고 포트는 창고 입출력 라인(4번 협곡은 테두리에 기본 설치, 무릉은 기초·핵심 장치를 직접 설치)에 붙여야 합니다")
+                else:
                     self._check_warehouse_end(ln, end_cell, which)
 
     def _check_warehouse_end(self, ln, cell, which):
@@ -571,6 +590,98 @@ class Validator:
                 if port["out_cell"] == cell and port["dir"] != want:
                     return f"{self._name(p)}의 {'입력' if port['dir'] == 'input' else '출력'} 포트"
         return None
+
+    # -- 창고·코어 ------------------------------------------------------------
+    @staticmethod
+    def _edge_touch(a, b):
+        """두 설비의 사각형이 변으로 맞닿는가(겹치지 않고 한 변을 일부라도 공유)."""
+        ax2, ay2, bx2, by2 = a.x + a.w, a.y + a.h, b.x + b.w, b.y + b.h
+        ov_x = a.x < bx2 and b.x < ax2
+        ov_y = a.y < by2 and b.y < ay2
+        return (ov_x and (ay2 == b.y or by2 == a.y)) or (ov_y and (ax2 == b.x or bx2 == a.x))
+
+    def _warehouse_geom(self):
+        """코어(거점마다 1개, 뺄 수 없음)·창고 입출력 라인·창고 포트 부착 검사."""
+        base = self.base
+        cores = [p for p in self.placed.values() if p.m["id"] in CORES]
+        if base and base.get("core"):
+            want = base["core"]
+            wname = self.machines[want]["name_ko"][0]
+            if not cores:
+                self.err("코어 없음", f"거점 {base.get('name_ko') or base['id']}에는 {wname}(9×9)가 있습니다. 코어는 뺄 수 없습니다", "", [],
+                         f"machines 에 {{\"uid\": \"코어\", \"id\": \"{want}\", \"x\": .., \"y\": ..}}를 넣고, 그 9×9 칸을 피해 배치하세요")
+            for p in cores:
+                if p.m["id"] != want:
+                    self.err("코어 종류", f"{self._name(p)}: 이 거점의 코어는 {wname}({want})입니다", p.uid)
+            if len(cores) > 1:
+                self.err("코어 개수", f"코어가 {len(cores)}개입니다. 거점마다 1개입니다", cores[1].uid)
+        # 창고 입출력 라인 칸: 4번 협곡은 테두리에 기본 설치(self.warehouse), 무릉은 직접 놓은 장치
+        srcs = [p for p in self.placed.values() if p.m["id"] == BUS_SRC]
+        segs = [p for p in self.placed.values() if p.m["id"] == BUS_SEG]
+        wl = (base or {}).get("warehouse_line") or {}
+        if base and wl.get("placement") == "ring" and (srcs or segs):
+            self.err("창고 라인 기본 설치", "4번 협곡 거점은 창고 입출력 라인이 테두리에 기본으로 깔려 있어 기초·핵심 장치를 놓지 않습니다",
+                     (srcs + segs)[0].uid)
+        valid = set()
+        changed = True
+        while changed:
+            changed = False
+            for q in segs:
+                if q.uid not in valid and any(self._edge_touch(q, o) for o in srcs + [x for x in segs if x.uid in valid]):
+                    valid.add(q.uid)
+                    changed = True
+        for q in segs:
+            if q.uid not in valid:
+                self.err("창고 라인 끊김", f"{self._name(q)}가 창고 입출력 핵심 장치에 이어져 있지 않습니다", q.uid, [],
+                         "기초 장치(4×8)는 핵심 장치(4×4)나 핵심 장치에 이어진 기초 장치에 변으로 맞닿게 두세요")
+        for mid, key in ((BUS_SEG, "max_sections"), (BUS_SRC, "max_cores")):
+            n = len(segs if mid == BUS_SEG else srcs)
+            if wl.get(key) is not None and n > wl[key]:
+                self.err("대수 상한", f"{self.machines[mid]['name_ko'][0]} {n}개 > 이 거점 상한 {wl[key]}개(IndustrialPlanner 값)")
+        bus = set(self.warehouse) if wl.get("placement") == "ring" else set()
+        for q in srcs + [x for x in segs if x.uid in valid]:
+            bus |= q.cells
+        self.bus_cells = bus
+        # 창고 포트: 포트 반대쪽 변이 라인에 맞닿아야 한다
+        check = bool(base) or bool(srcs or segs)
+        for p in self.placed.values():
+            if p.m["id"] not in (WH_IN, WH_OUT) or not check:
+                continue
+            face = p.ports[0]["face"]
+            back = OPP[face]
+            dx, dy = DIRS[back]
+            edge = [c for c in p.cells if (c[0] + dx, c[1] + dy) not in p.cells]
+            if not any((c[0] + dx, c[1] + dy) in bus for c in edge):
+                self.err("창고 포트 미부착", f"{self._name(p)}의 {({'N': '북', 'S': '남', 'E': '동', 'W': '서'})[back]}쪽 변이 창고 입출력 라인에 닿지 않습니다",
+                         p.uid, sorted(p.cells),
+                         "창고 포트는 포트 반대쪽 변을 창고 입출력 라인(4번 협곡: 테두리 라인, 무릉: 핵심 장치나 이어진 기초 장치)에 붙이세요. "
+                         "4번 협곡 북쪽 라인이면 y = 0 에 rot 0 으로 둡니다")
+
+    def _warehouse_flow(self, lines, flow):
+        """창고로 들어가는 양 / 창고에서 나오는 양. 최종 생산품은 창고로 들어가야 한다."""
+        wh_in, wh_out = {}, {}
+        stash_items: dict = {}
+        for ln in lines:
+            f = flow.get(ln["id"], 0.0)
+            src, dst = ln.get("src"), ln.get("dst")
+            if dst == "external" or (isinstance(dst, tuple) and (dst[0].m["id"] in CORES | {WH_IN}
+                                                               or (dst[0].m["id"] == STASH and not self.by_src.get(dst[0].uid)))):
+                wh_in[ln["item"]] = wh_in.get(ln["item"], 0.0) + f
+            if isinstance(dst, tuple) and dst[0].m["id"] == STASH:
+                stash_items.setdefault(dst[0].uid, set()).add(ln["item"])
+            if src == "external" or (isinstance(src, tuple) and src[0].m["id"] in CORES | {WH_OUT}):
+                wh_out[ln["item"]] = wh_out.get(ln["item"], 0.0) + f
+        for uid, items in stash_items.items():
+            if len(items) > 1:
+                self.warn("저장함 품목 여러 개", f"{self._name(self.placed[uid])}에 {len(items)}종({', '.join(sorted(items))})이 들어갑니다", uid, [],
+                          "한 품목이 가득 차면 저장함 전체가 막혀 다른 품목 라인도 멈춥니다. 생산품 1종마다 저장함 1개를 두세요")
+        self.report["warehouse"] = {"in_ppm": {k: round(v, 4) for k, v in sorted(wh_in.items())},
+                                    "out_ppm": {k: round(v, 4) for k, v in sorted(wh_out.items())}}
+        if self.base:
+            for it, v in (self.L.get("targets") or {}).items():
+                if float(v) > 0 and wh_in.get(it, 0.0) <= 1e-9:
+                    self.err("창고 미반입", f"최종 생산품 '{it}'이 창고로 들어가지 않습니다", it, [],
+                             "최종 생산품 줄을 창고 입력 포트(loader_1)·코어 입력 포트·프로토콜 저장함(storager_1)으로 끝내세요")
 
     # -- 3. 흐름·처리량 ------------------------------------------------------
     def _net(self, p) -> dict:
@@ -771,6 +882,7 @@ class Validator:
             self.report["purifier_node"] = {"in_ppm": nin, "out_ppm": min(nin, NODE_MAX_IN_PPM) / NODE_RATIO,
                                             "in_ports": sum(len(p.ports) for p in self.node_in),
                                             "out_ports": sum(len(p.ports) for p in self.node_out)}
+        self._warehouse_flow(lines, flow)
         self.report["lines"] = rows
         self.report["machines"] = [
             {"uid": p.uid, "id": p.m["id"], "name": self._name(p), "x": p.x, "y": p.y, "rot": p.rot, "w": p.w, "h": p.h,
@@ -791,6 +903,13 @@ class Validator:
             return min(inflow, float(rate)) if rate else inflow
         if mid == PURIFIER_NODE:
             return sum(flow[x["id"]] for x in ins if x["item"] == "오염수") / 30.0
+        if mid in CORES or mid == WH_OUT:
+            # 창고에서 꺼냄: 줄의 rate(없으면 벨트 최대)
+            return float(ln["spec"].get("rate", BELT_PPM))
+        if mid == STASH:
+            # 버퍼로 쓰는 저장함(출력 줄이 있음): 받은 만큼 같은 품목 출력 줄로 나눠 냄
+            same = [x for x in self.by_src.get(p.uid, []) if x["item"] == ln["item"]]
+            return sum(flow[x["id"]] for x in ins if x["item"] == ln["item"]) / max(1, len(same))
         if mid in CONDUIT_OUT and p.spec.get("link") in getattr(self, "channels", {}):
             ch = self.channels[p.spec["link"]]
             inflow = sum(flow[x["id"]] for q in ch["in"] for x in self.by_dst.get(q.uid, []))
@@ -997,7 +1116,8 @@ class Validator:
                + 100×목표 미달 PPM(layout 에 "targets" 가 있을 때)."""
         cells = set()
         for p in self.placed.values():
-            cells |= p.cells
+            if p.m["id"] not in CORES | {BUS_SEG, BUS_SRC}:   # 코어·창고 라인은 원래 있는 시설이라 면적에서 뺀다
+                cells |= p.cells
         belt = pipe = 0
         for ln in self.lines:
             cells |= set(ln["path"])
@@ -1010,14 +1130,8 @@ class Validator:
             bbox = {"x": min(xs), "y": min(ys), "w": max(xs) - min(xs) + 1, "h": max(ys) - min(ys) + 1}
         else:
             bbox = {"x": 0, "y": 0, "w": 0, "h": 0}
-        flow = getattr(self, "flow", {})
-        out_ext, in_ext = {}, {}
-        for ln in self.lines:
-            f = flow.get(ln["id"], 0.0)
-            if ln.get("dst") == "external":
-                out_ext[ln["item"]] = out_ext.get(ln["item"], 0.0) + f
-            if ln.get("src") == "external":
-                in_ext[ln["item"]] = in_ext.get(ln["item"], 0.0) + f
+        wh = self.report.get("warehouse") or {}
+        out_ext, in_ext = dict(wh.get("in_ppm", {})), dict(wh.get("out_ppm", {}))
         targets = self.L.get("targets") or {}
         shortfall = {it: max(0.0, float(v) - out_ext.get(it, 0.0)) for it, v in targets.items()}
         bridges = sum(1 for p in self.placed.values() if p.m["id"] in BRIDGES)
@@ -1072,9 +1186,9 @@ def render_text(res: dict) -> str:
                  f"벨트 {p['belt_cells']}칸, 파이프 {p['pipe_cells']}칸, 브릿지 {p['bridges']}, 기둥 {p['poles']}"
                  + (f", 목표 미달 {fmt(p['target_shortfall_ppm'])} PPM" if p["target_shortfall_ppm"] else ""))
         if sc["outputs_ppm"]:
-            L.append("  외부 반출: " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["outputs_ppm"].items()))
+            L.append("  창고로 들어감(반출): " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["outputs_ppm"].items()))
         if sc["inputs_ppm"]:
-            L.append("  외부 공급: " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["inputs_ppm"].items()))
+            L.append("  창고에서 나옴(공급): " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["inputs_ppm"].items()))
     if rep.get("power"):
         pw = rep["power"]
         L.append(f"전력: 소비 {fmt(pw['demand'])} / 발전 {fmt(pw['generated'])}")

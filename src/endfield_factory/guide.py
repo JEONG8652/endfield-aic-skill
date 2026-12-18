@@ -43,9 +43,9 @@ def steps(v: V.Validator) -> list[dict]:
             ln = lines[s["uid"]]
             body = runs(ln["path"])
             if ln["spec"].get("from") == "external":
-                body.insert(0, f"외부에서 공급 {V.fmt(float(ln['spec'].get('rate', 0)))} PPM: 창고 반출구 등을 첫 칸 {tuple(ln['path'][0])}에 잇기")
+                body.insert(0, f"외부에서 공급 {V.fmt(float(ln['spec'].get('rate', 0)))} PPM: 첫 칸 {tuple(ln['path'][0])}에 잇기")
             if ln["spec"].get("to") == "external":
-                body.append(f"마지막 칸 {tuple(ln['path'][-1])}에서 밖으로: 창고 반입구 등에 잇기")
+                body.append(f"마지막 칸 {tuple(ln['path'][-1])}에서 밖으로")
             also = []
             for c in ln["path"]:
                 if c in bridges and c not in seen_bridge:
@@ -68,6 +68,16 @@ def steps(v: V.Validator) -> list[dict]:
                 body.append(f"레시피: {s['recipe']}")
             if s.get("extra"):
                 body.append(s["extra"].lstrip(", "))
+            mid = p.m["id"]
+            if mid == V.WH_OUT:
+                items = sorted({ln["item"] for ln in v.lines if isinstance(ln.get("src"), tuple) and ln["src"][0] is p})
+                body.append(f"창고에서 꺼낼 품목: {', '.join(items) or '-'} (창고 입출력 라인에 붙임)")
+            elif mid == V.WH_IN:
+                body.append("받은 것을 창고로 넣음(창고 입출력 라인에 붙임)")
+            elif mid in V.CORES:
+                body.append("원래 있는 코어(뺄 수 없음). 입력 포트로 받은 것은 창고로, 출력 포트는 창고에서 꺼냄")
+            elif mid == V.STASH:
+                body.append("전력이 연결되면 받은 것을 창고로 원격 전송(창고에서 받지는 못함). 생산품 1종에 저장함 1개")
             out.append({"k": f"m:{p.uid}", "kind": "설비", "title": f"{s['what']} {p.uid}", "body": body})
     # 어느 줄에도 안 나온 브릿지
     for c, p in bridges.items():
@@ -148,7 +158,7 @@ def guide_html(layout: dict, title: str | None = None) -> str:
         status = f'<span class="bad">검증 실패: 오류 {len(res["errors"])}건 — 이 배치는 그대로 지으면 안 됩니다</span>'
     sc = res.get("score") or {}
     if sc.get("outputs_ppm"):
-        status += " · 반출: " + ", ".join(f"{k} {V.fmt(x)}/분" for k, x in sc["outputs_ppm"].items())
+        status += " · 창고로: " + ", ".join(f"{k} {V.fmt(x)}/분" for k, x in sc["outputs_ppm"].items())
     st = steps(v)
     key = hashlib.md5(json.dumps(layout, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:10]
     data = json.dumps(st, ensure_ascii=False).replace("</", "<\\/")
