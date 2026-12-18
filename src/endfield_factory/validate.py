@@ -175,8 +175,11 @@ def fmt(v):
 # ---------------------------------------------------------------------------
 
 class Validator:
-    def __init__(self, layout: dict, machines: dict, recipes: list, regions: dict):
+    def __init__(self, layout: dict, machines: dict, recipes: list, regions: dict, bases: list | None = None):
         self.L = layout
+        self.bases = bases if bases is not None else D.load_bases()
+        self.base = None            # data/bases.json 의 거점(layout 의 "base")
+        self.warehouse = set()      # 4번 협곡 창고 입출력 라인이 차지한 테두리 칸
         self.machines = machines
         self.recipes = {r["id"]: r for r in recipes}
         self.recipe_list = recipes
@@ -230,22 +233,57 @@ class Validator:
             spec = {"id": POLE, "x": pole["x"], "y": pole["y"], "rot": 0}
             self.placed[f"pole{k + 1}"] = place(f"pole{k + 1}", self.machines[POLE], spec)
 
+    def _resolve_base(self):
+        """layout 의 "base"(거점 id 또는 한국어·중국어 이름) → data/bases.json 항목."""
+        key = self.L.get("base")
+        if not key:
+            return None
+        for b in self.bases:
+            if key in (b["id"], b.get("name_ko"), b.get("site_zh"), b.get("zone_zh")):
+                if self.region and b["region"] != self.region:
+                    self.err("거점 지역", f"거점 '{key}'는 {b['region']} 거점인데 region 이 '{self.region}'입니다")
+                return b
+        ids = ", ".join(b["id"] for b in self.bases if not self.region or b["region"] == self.region)
+        self.err("거점 없음", f"data/bases.json 에 없는 거점 '{key}'", hint=f"쓸 수 있는 거점: {ids}")
+        return None
+
     def _grid(self):
         area = self.L.get("area", {})
         W, H = area.get("w"), area.get("h")
         blocked = set()
         for b in area.get("blocked", []):
             blocked |= rect_cells((b["x"], b["y"], b.get("w", 1), b.get("h", 1)))
+        # 거점: 부지 크기(최대 확장) + 경계 밖 테두리. 설비는 부지(area) 안, 벨트·파이프는 테두리까지
+        base = self.base = self._resolve_base()
+        ring = 0
+        if base:
+            bw, bh, ring = base["size"]["w"], base["size"]["h"], base["outer_ring"]
+            if W is None or H is None:
+                W, H = bw, bh
+            elif W > bw or H > bh:
+                self.err("부지 초과", f"area {W}×{H}가 거점 {base['id']} 부지 {bw}×{bh}보다 큽니다", "area",
+                         hint=f"area 를 {bw}×{bh} 이하로 줄이고 설비를 그 안으로 모으세요")
+            wl = base.get("warehouse_line") or {}
+            if wl.get("placement") == "ring":
+                for r in wl.get("cells", []):
+                    self.warehouse |= rect_cells((r["x"], r["y"], r["w"], r["h"]))
+                blocked |= self.warehouse
+            self.line_bounds = (-ring, -ring, bw + ring, bh + ring)
+        else:
+            self.line_bounds = None if W is None else (0, 0, W, H)
+        self.ring = ring
         self.blocked = blocked
         occ: dict = {}
         for p in self.placed.values():
             for c in p.cells:
                 if W is not None and not (0 <= c[0] < W and 0 <= c[1] < H):
                     self.err("영역 밖", f"{self._name(p)} 칸 {c}가 영역({W}×{H}) 밖입니다", p.uid, [c],
-                             "설비를 영역 안으로 옮기거나 area 를 넓히세요")
+                             "설비를 영역 안으로 옮기거나 area 를 넓히세요"
+                             + (f"(경계 밖 테두리 {ring}칸에는 벨트·파이프만 놓을 수 있음)" if ring else ""))
                     break
             for c in p.cells & blocked:
-                self.err("막힌 칸", f"{self._name(p)}가 막힌 칸 {c}에 놓였습니다", p.uid)
+                what = "창고 입출력 라인 칸" if c in self.warehouse else "막힌 칸"
+                self.err("막힌 칸", f"{self._name(p)}가 {what} {c}에 놓였습니다", p.uid, [c])
                 break
             for c in p.cells:
                 if c in occ:
@@ -272,12 +310,18 @@ class Validator:
                                  "path 는 상하좌우로 한 칸씩 이어진 칸 목록이어야 합니다(efcli route 로 경로를 받을 수 있음)")
                 if len(set(path)) != len(path):
                     self.err("경로 중복 칸", f"{lid}가 같은 칸을 두 번 지납니다", lid)
+                lb = self.line_bounds
                 for c in path:
-                    if W is not None and not (0 <= c[0] < W and 0 <= c[1] < H):
-                        self.err("영역 밖", f"{lid} 칸 {c}가 영역 밖입니다", lid)
+                    if lb is not None and not (lb[0] <= c[0] < lb[2] and lb[1] <= c[1] < lb[3]):
+                        self.err("영역 밖", f"{lid} 칸 {c}가 영역 밖입니다"
+                                 + (f"(거점 부지 + 테두리 {ring}칸: x {lb[0]}..{lb[2] - 1}, y {lb[1]}..{lb[3] - 1})" if base else ""),
+                                 lid, [c])
                         break
                     if c in blocked:
-                        self.err("막힌 칸", f"{lid}가 막힌 칸 {c}를 지납니다", lid)
+                        what = "창고 입출력 라인 칸" if c in self.warehouse else "막힌 칸"
+                        self.err("막힌 칸", f"{lid}가 {what} {c}를 지납니다", lid, [c],
+                                 "창고 입출력 라인은 테두리에 깔려 있어 지날 수 없습니다. 부지 첫 줄에서 시작/끝내세요"
+                                 if c in self.warehouse else "")
                         break
                     holder = occ.get(c)
                     if holder and lane == "pipe" and holder.m["id"] in PIPE_OVER:
@@ -377,6 +421,25 @@ class Validator:
             start, end = ln["path"][0], ln["path"][-1]
             ln["src"] = self._match(ln, start, out_at, "output", spec.get("from"))
             ln["dst"] = self._match(ln, end, in_at, "input", spec.get("to"))
+            for end_cell, which in ((start, "src"), (end, "dst")):
+                if ln[which] == "external":
+                    self._check_warehouse_end(ln, end_cell, which)
+
+    def _check_warehouse_end(self, ln, cell, which):
+        """4번 협곡: 외부 공급·반출은 테두리의 창고 입출력 라인에서만. 무릉은 라인을 부지 안 어디든 놓으므로 제한 없음."""
+        b = self.base
+        wl = (b or {}).get("warehouse_line") or {}
+        if wl.get("placement") != "ring":
+            return
+        faces = wl.get("faces", [])
+        ok = ("N" in faces and cell[1] == 0 and (cell[0], -1) in self.warehouse) or \
+             ("W" in faces and cell[0] == 0 and (-1, cell[1]) in self.warehouse)
+        if not ok:
+            side = "·".join({"N": "북쪽(y=0)", "W": "서쪽(x=0)"}[f] for f in faces)
+            what = "공급" if which == "src" else "반출"
+            self.err("창고 라인 밖", f"{ln['id']}의 외부 {what} 끝 {cell}가 창고 입출력 라인에 닿지 않습니다", ln["id"], [cell],
+                     f"{b['region']} 거점은 창고 입출력 라인이 테두리 {side}에만 있습니다. 그 경계 첫 줄 칸에서 "
+                     f"{'시작' if which == 'src' else '끝'}하세요(route 의 edge 가 자동으로 맞춥니다)")
 
     def _match(self, ln, cell, table, want, ext):
         if ext == "external":
@@ -862,7 +925,7 @@ class Validator:
 def validate_layout(layout: dict, data_dir: Path | None = None) -> dict:
     recipes, regions = D.load(data_dir)
     machines = load_machines(data_dir)
-    v = Validator(layout, machines, recipes, regions)
+    v = Validator(layout, machines, recipes, regions, D.load_bases(data_dir))
     res = v.run()
     res["_validator"] = v
     return res

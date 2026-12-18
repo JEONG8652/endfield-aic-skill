@@ -426,8 +426,9 @@ def place_rows(rows, machines, gx, gy, top, side):
 # ---------------------------------------------------------------------------
 
 class Router:
-    def __init__(self, W, H, blocked, pipe_over=()):
+    def __init__(self, W, H, blocked, pipe_over=(), x0=0, y0=0):
         self.W, self.H = W, H
+        self.x0, self.y0 = x0, y0         # 격자 왼쪽 위(거점 테두리를 쓰면 음수)
         self.blocked = set(blocked)
         self.pipe_over = set(pipe_over)   # 파이프만 지날 수 있는 막힌 칸(벨트 물류 설비)
         self.reserved_lane: dict = {}     # 칸 → 예약한 포트의 종류(다른 종류 줄은 지나갈 수 있음)
@@ -453,7 +454,7 @@ class Router:
         return [u for u in self.cells.get(c, []) if u[0].lane != lane]
 
     def inside(self, c):
-        return 0 <= c[0] < self.W and 0 <= c[1] < self.H
+        return self.x0 <= c[0] < self.x0 + self.W and self.y0 <= c[1] < self.y0 + self.H
 
     def held(self, c, plan):
         """다른 줄의 끝점 예약 칸인가(다른 종류 포트의 예약은 무시: 벨트와 파이프는 겹칠 수 있다)."""
@@ -582,7 +583,8 @@ def _ports(inst, machines):
     return p
 
 
-def route_all(insts, plans, machines, W, H, blocked):
+def route_all(insts, plans, machines, W, H, blocked, ext_faces=None):
+    """ext_faces: 외부 공급·반출을 허용할 면 {"N","S","E","W"}(None 이면 네 면). 4번 협곡 거점은 창고 입출력 라인 쪽만."""
     by = {i.uid: i for i in insts}
     placed = {i.uid: _ports(i, machines) for i in insts}
     blocked = set(blocked)
@@ -612,15 +614,16 @@ def route_all(insts, plans, machines, W, H, blocked):
             setattr(pl, f"{side}_port", k)
             router.reserved[placed[uid].ports[k]["out_cell"]] = pl.id
 
-    border_in = ([((x, 0), "S") for x in range(W)] + [((x, H - 1), "N") for x in range(W)]
-                 + [((0, y), "E") for y in range(H)] + [((W - 1, y), "W") for y in range(H)])
+    faces = set(ext_faces or ("N", "S", "E", "W"))
+    border_in = ([((x, 0), "S") for x in range(W)] * ("N" in faces) + [((x, H - 1), "N") for x in range(W)] * ("S" in faces)
+                 + [((0, y), "E") for y in range(H)] * ("W" in faces) + [((W - 1, y), "W") for y in range(H)] * ("E" in faces))
 
-    def at_exit(c, h):  # 외부 반출: 네 가장자리 중 하나에서 바깥을 보고 끝남
-        return ((c[1] == H - 1 and h == "S") or (c[1] == 0 and h == "N")
-                or (c[0] == 0 and h == "W") or (c[0] == W - 1 and h == "E"))
+    def at_exit(c, h):  # 외부 반출: 허용된 가장자리에서 바깥을 보고 끝남
+        return (("S" in faces and c[1] == H - 1 and h == "S") or ("N" in faces and c[1] == 0 and h == "N")
+                or ("W" in faces and c[0] == 0 and h == "W") or ("E" in faces and c[0] == W - 1 and h == "E"))
 
     def to_border(c):
-        return min(H - 1 - c[1], c[1], c[0], W - 1 - c[0])
+        return min(d for f, d in (("S", H - 1 - c[1]), ("N", c[1]), ("W", c[0]), ("E", W - 1 - c[0])) if f in faces)
 
     def endpoints(pl):
         if pl.src != "ext":
@@ -734,7 +737,8 @@ def place_poles(insts, placed, router, machines, recipes, W, H):
 # 조립
 # ---------------------------------------------------------------------------
 
-def layout_unit(insts, plans, machines, recipes, region, gx, gy, area=None, n_candidates=None, time_cap=300.0):
+def layout_unit(insts, plans, machines, recipes, region, gx, gy, area=None, n_candidates=None, time_cap=300.0,
+                ext_faces=None):
     """단계 배정(ASAP/ALAP) × 단계 안 순서 후보를 실제로 배선해 보고 가장 나은 것을 고른다.
     비용 = 브릿지 6 + 벨트·파이프 칸 수 + 면적 0.05.
     후보 수는 줄 수에 따라 정한다(같은 입력이면 같은 결과). 큰 배치는 후보 하나에 몇 초씩 걸려 줄을 줄인다.
@@ -762,7 +766,7 @@ def layout_unit(insts, plans, machines, recipes, region, gx, gy, area=None, n_ca
                     continue
                 W, H = area["w"], area["h"]
             try:
-                placed, router = route_all(insts, plans, machines, W, H, blocked)
+                placed, router = route_all(insts, plans, machines, W, H, blocked, ext_faces)
                 poles = place_poles(insts, placed, router, machines, recipes, W, H)
             except LayoutError as e:
                 last_err = e
@@ -794,11 +798,12 @@ def to_layout(insts, plans, poles, region, W, H, area, router):
     return out
 
 
-def replicate(unit: dict, g: int, max_w: int | None = None) -> dict:
+def replicate(unit: dict, g: int, max_w: int | None = None, one_row: bool = False) -> dict:
+    """one_row: 모든 복제를 한 줄로(4번 협곡 거점은 외부 줄이 북쪽 경계에서만 시작·끝나므로)."""
     if g <= 1:
         return unit
     W, H = unit["area"]["w"], unit["area"]["h"]
-    per_row = max(1, (max_w // W) if max_w else g)
+    per_row = g if one_row else max(1, (max_w // W) if max_w else g)
     out = {k: v for k, v in unit.items() if k not in ("machines", "belts", "pipes", "poles", "area")}
     out.update({"machines": [], "belts": [], "pipes": [], "poles": []})
     for k in range(g):
@@ -821,7 +826,19 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
     machines = load_machines(data_dir)
     region = req.get("region", "")
     area = req.get("area")
+    base, ext_faces = None, None
+    if req.get("base"):   # 거점: 부지 크기가 영역 상한. 4번 협곡은 외부 줄을 창고 입출력 라인 쪽 경계로만
+        base = next((b for b in D.load_bases(data_dir) if req["base"] in (b["id"], b.get("name_ko"), b.get("site_zh"))), None)
+        if base is None:
+            raise LayoutError(f"data/bases.json 에 없는 거점: {req['base']}")
+        region = region or base["region"]
+        area = area or {"w": base["size"]["w"], "h": base["size"]["h"], "blocked": []}
+        wl = base.get("warehouse_line") or {}
+        if wl.get("placement") == "ring":
+            ext_faces = set(wl.get("faces", []))
     insts, g = build_units(req, recipes, machines)
+    if ext_faces and g > 1:
+        ext_faces = {"N"} & ext_faces   # 한 줄로 복제하므로 북쪽만(서쪽은 첫 단위만 닿음)
     last_err = None
     for gx, gy in ((2, 4), (3, 6), (4, 8), (5, 11), (6, 14)):
         for i in insts:
@@ -829,7 +846,7 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
         try:
             plans = wiring(insts, machines)
             unit_area = None if (area and g > 1) else area
-            unit = layout_unit(insts, plans, machines, recipes, region, gx, gy, unit_area)
+            unit = layout_unit(insts, plans, machines, recipes, region, gx, gy, unit_area, ext_faces=ext_faces)
         except LayoutError as e:
             last_err = e
             continue
@@ -841,7 +858,9 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
             if {e["code"] for e in res["errors"]} <= NON_GEOMETRIC:
                 break    # 간격을 넓혀도 바뀌지 않는 오류
             continue
-        lay = replicate(unit, g, area["w"] if area else None)
+        lay = replicate(unit, g, area["w"] if area else None, one_row=bool(ext_faces))
+        if base:
+            lay["base"] = base["id"]
         if req.get("name"):
             lay["name"] = req["name"]
         if req.get("power"):

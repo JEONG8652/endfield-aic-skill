@@ -110,6 +110,89 @@ class TestPipeOverBelt(unittest.TestCase):
         self.assertEqual(r["length"], 9)
         self.assertEqual(r["bridges"], [])
 
+class TestBase(unittest.TestCase):
+    """거점(data/bases.json): (a) 부지 크기, (b) 테두리에는 줄만, (c) 4번 협곡 외부 줄은 창고 입출력 라인에서만."""
+
+    def lay(self, base, **kw):
+        L = copy.deepcopy(BASE)
+        L.pop("area")
+        L["base"] = base
+        L.update(kw)
+        return L
+
+    def codes(self, L):
+        return [e["code"] for e in validate_layout(L)["errors"]]
+
+    def test_area_and_ring(self):
+        L = self.lay("valley4_refugee_shelter")
+        self.assertNotIn("부지 초과", self.codes(L))
+        L["area"] = {"w": 41, "h": 40}
+        self.assertIn("부지 초과", self.codes(L))
+        self.assertIn("거점 없음", self.codes(self.lay("없는거점")))
+        L = self.lay("valley4_refugee_shelter")
+        L["machines"][0]["x"] = -3          # 설비는 테두리에 못 놓음
+        self.assertIn("영역 밖", self.codes(L))
+        L = self.lay("valley4_refugee_shelter", region="무릉")
+        self.assertIn("거점 지역", self.codes(L))
+
+    def test_canyon_edges(self):
+        L = self.lay("valley4_refugee_shelter")
+        Hp.add_route(L, Hp.route(L, "edge", "F1:0"), "페리움 광석", rate=30)
+        Hp.add_route(L, Hp.route(L, "F1:3", "P1:1"), "페리움 조각")
+        Hp.add_route(L, Hp.route(L, "P1:4", "edge"), "페리움 부품")
+        for p in Hp.poles(L):
+            L["poles"].append({"x": p["x"], "y": p["y"]})
+        res = validate_layout(L)
+        self.assertTrue(res["ok"], res["errors"])
+        ext = [ln for ln in L["belts"] if ln.get("from") == "external" or ln.get("to") == "external"]
+        self.assertEqual({tuple(ln["path"][0] if ln.get("from") == "external" else ln["path"][-1])[1] for ln in ext}, {0})
+        # 남쪽 가장자리에서 들어오는 외부 공급은 오류
+        bad = copy.deepcopy(L)
+        bad["belts"][0]["path"] = [[x, 39] for x in range(0, 3)]
+        bad["belts"][0]["to"] = "external"
+        self.assertIn("창고 라인 밖", self.codes(bad))
+        # 창고 입출력 라인 칸(테두리 북쪽 y=-4..-1)은 지날 수 없음, 다른 테두리는 지날 수 있음
+        bad = copy.deepcopy(L)
+        bad["belts"].append({"id": "t", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                             "path": [[5, 0], [5, -1]]})
+        self.assertIn("막힌 칸", self.codes(bad))
+        ok = copy.deepcopy(L)
+        ok["belts"].append({"id": "t", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                            "path": [[x, 0] for x in range(20, 22)]})
+        self.assertNotIn("창고 라인 밖", self.codes(ok))
+        ring = copy.deepcopy(L)
+        ring["belts"].append({"id": "r", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                              "path": [[30, 0]] + [[30, y] for y in range(1, 40)] + [[30, 40], [30, 41], [31, 41], [31, 40]]
+                              + [[31, y] for y in range(39, 0, -1)] + [[31, 0]]})
+        cs = self.codes(ring)
+        self.assertNotIn("영역 밖", cs)
+        self.assertNotIn("막힌 칸", cs)
+        far = copy.deepcopy(L)
+        far["belts"].append({"id": "f", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                             "path": [[30, 44], [30, 45]]})
+        self.assertIn("영역 밖", self.codes(far))
+
+    def test_hub_west_and_wuling_free(self):
+        L = self.lay("valley4_protocol_core")
+        r = Hp.route(L, "edge", "F1:0")
+        start = r["path"][0]
+        self.assertTrue(start[1] == 0 or start[0] == 0, start)
+        # 무릉: 창고 입출력 라인을 부지 안 어디든 놓으므로 외부 끝 위치 제한 없음
+        W = self.lay("무릉성", region="무릉")
+        W["belts"] = [{"id": "x", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
+                       "path": [[40, 40], [41, 40]]}]
+        self.assertNotIn("창고 라인 밖", self.codes(W))
+        # 무릉 테두리는 10칸
+        W["belts"][0]["path"] = [[x, -10] for x in range(3)]
+        self.assertNotIn("영역 밖", self.codes(W))
+        W["belts"][0]["path"] = [[x, -11] for x in range(3)]
+        self.assertIn("영역 밖", self.codes(W))
+
+    def test_guide_renders_ring(self):
+        L = self.lay("valley4_refugee_shelter")
+        html_ = guide_html(L, "t")
+        self.assertIn("eef3f8", html_)
+
 
 if __name__ == "__main__":
     unittest.main()
