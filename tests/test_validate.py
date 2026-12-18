@@ -222,6 +222,13 @@ class TestPurifierNode(unittest.TestCase):
             self.assertNotIn("영역 밖", codes(run(L)), mid)
         L = dict(base, machines=[{"uid": "A", "id": "furnance_1", "x": 2, "y": -6}])
         self.assertIn("영역 밖", codes(run(L)))
+        # 테두리 설비는 전력 범위를 보지 않음(소비 전력은 수지에 포함)
+        L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": -8}])
+        res = run(L)
+        self.assertNotIn("전력 미연결", codes(res))
+        self.assertEqual(res["report"]["power"]["ring_unchecked"], ["A"])
+        L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": 30}])
+        self.assertIn("전력 미연결", codes(run(L)))
 
     def test_in_base_conduit_pair(self):
         L = {"region": "무릉", "base": "무릉성",

@@ -286,6 +286,7 @@ class Validator:
         else:
             self.line_bounds = None if W is None else (0, 0, W, H)
         self.ring = ring
+        self.area_wh = (W, H)
         self.blocked = blocked
         occ: dict = {}
         lb = self.line_bounds
@@ -903,6 +904,13 @@ class Validator:
         self.report["env_cells"] = {k: len(v) for k, v in env_cells.items()}
 
     # -- 4. 전력 -------------------------------------------------------------
+    def _in_ring(self, p) -> bool:
+        """거점 테두리(부지 밖)에 걸친 설비인가."""
+        W, H = getattr(self, "area_wh", (None, None))
+        if not getattr(self, "base", None) or W is None:
+            return False
+        return any(not (0 <= c[0] < W and 0 <= c[1] < H) for c in p.cells)
+
     def _power(self):
         covered = set()
         for p in self.placed.values():
@@ -910,11 +918,16 @@ class Validator:
                 for r in p.ranges:
                     covered |= rect_cells(r["rect"])
         demand = 0.0
+        ring_unchecked = []
         for p in self.placed.values():
             pw = max([r.get("power") or 0 for r in p.recipes] + [p.m.get("power", 0)])
             if pw <= 0:
                 continue
             demand += pw * (1.0 if p.spec.get("always_on", True) else self.util.get(p.uid, 1.0))
+            if self._in_ring(p):
+                # 테두리(부지 밖) 설비는 전력 범위를 엄격히 보지 않는다(재희 님 2026-12-18). 소비 전력만 수지에 넣는다
+                ring_unchecked.append(p.uid)
+                continue
             if not p.cells & covered:
                 self.err("전력 미연결", f"{self._name(p)}({fmt(pw)})가 전력 기둥 범위 밖입니다", p.uid, [],
                          f"전력 기둥(2×2)은 자기 왼쪽 위 칸 (x, y) 기준 x-5~x+6, y-5~y+6 을 덮습니다. "
@@ -932,7 +945,7 @@ class Validator:
             u = self.util.get(p.uid, 1.0)
             gen += fp * u
             banks.append({"uid": p.uid, "item": item, "power": fp * u})
-        self.report["power"] = {"demand": demand, "generated": gen, "banks": banks}
+        self.report["power"] = {"demand": demand, "generated": gen, "banks": banks, "ring_unchecked": ring_unchecked}
         if demand > gen + 1e-6:
             self.err("전력 부족", f"소비 {fmt(demand)} > 발전 {fmt(gen)}")
 
