@@ -45,6 +45,7 @@
 <g clip-path="url(#area)">
 <rect x="-48" y="48" width="288" height="288" fill="none" stroke="#d4b000" stroke-dasharray="4 3"/>
 </g>
+<g class="el" data-k="m:L1">
 <rect x="97" y="97" width="70" height="70" fill="#ddd" stroke="#333" rx="3"><title>정련로(액체)[L1] 정련로(액체):적동 광석+청정수&gt;적동 조각+오염수</title></rect>
 <text x="100" y="109" font-weight="bold">L1</text>
 <text x="100" y="121">정련로(액체)</text>
@@ -56,10 +57,14 @@
 <rect x="96.0" y="153.0" width="6" height="6" fill="#cf222e"/>
 <rect x="96.0" y="129.0" width="6" height="6" fill="#cf222e"/>
 <rect x="96.0" y="105.0" width="6" height="6" fill="#cf222e"/>
+</g>
+<g class="el" data-k="m:W1">
 <rect x="145" y="193" width="70" height="70" fill="#ddd" stroke="#333" rx="3"><title>오염수 처리기[W1] 오염수 처리기:오염수&gt;-</title></rect>
 <text x="148" y="205" font-weight="bold">W1</text>
 <text x="148" y="217">오염수 처리기</text>
 <circle cx="147.0" cy="228.0" r="3.5" fill="#1a7f37"/>
+</g>
+<g class="el" data-k="m:B1">
 <rect x="241" y="289" width="22" height="22" fill="#999" stroke="#333" rx="3"><title>물류 브릿지[B1] </title></rect>
 <rect x="249.0" y="288.0" width="6" height="6" fill="#1a7f37"/>
 <rect x="249.0" y="306.0" width="6" height="6" fill="#1a7f37"/>
@@ -69,17 +74,28 @@
 <rect x="258.0" y="297.0" width="6" height="6" fill="#1a7f37"/>
 <rect x="240.0" y="297.0" width="6" height="6" fill="#cf222e"/>
 <rect x="258.0" y="297.0" width="6" height="6" fill="#cf222e"/>
+</g>
+<g class="el" data-k="m:pole1">
 <rect x="73" y="169" width="46" height="46" fill="#f3e08a" stroke="#333" rx="3"><title>전력 기둥[pole1] </title></rect>
 <text x="76" y="181" font-weight="bold">pole1</text>
 <text x="76" y="193">전력 기둥</text>
+</g>
+<g class="el" data-k="l:광석 공급">
 <polyline points="252.0,372.0 252.0,348.0 252.0,324.0 252.0,300.0 252.0,276.0 252.0,252.0 252.0,228.0 252.0,204.0 252.0,180.0 252.0,156.0 252.0,132.0 228.0,132.0 204.0,132.0 180.0,132.0" fill="none" stroke="hsl(67,65%,42%)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"><title>광석 공급: 적동 광석</title></polyline>
 <polygon points="174.0,132.0 180.0,127.0 180.0,137.0" fill="hsl(67,65%,42%)"/>
+</g>
+<g class="el" data-k="l:조각 반출">
 <polyline points="84.0,132.0 60.0,132.0 60.0,156.0 60.0,180.0 60.0,204.0 60.0,228.0 60.0,252.0 60.0,276.0 60.0,300.0 84.0,300.0 108.0,300.0 132.0,300.0 156.0,300.0 180.0,300.0 204.0,300.0 228.0,300.0 252.0,300.0 276.0,300.0 300.0,300.0 324.0,300.0" fill="none" stroke="hsl(323,65%,42%)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"><title>조각 반출: 적동 조각</title></polyline>
 <polygon points="330.0,300.0 324.0,305.0 324.0,295.0" fill="hsl(323,65%,42%)"/>
+</g>
+<g class="el" data-k="l:청정수 공급">
 <polyline points="132.0,12.0 132.0,36.0 132.0,60.0 132.0,84.0" fill="none" stroke="hsl(100,65%,42%)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"><title>청정수 공급: 청정수</title></polyline>
 <polygon points="132.0,90.0 127.0,84.0 137.0,84.0" fill="hsl(100,65%,42%)"/>
+</g>
+<g class="el" data-k="l:오염수">
 <polyline points="132.0,180.0 132.0,204.0 132.0,228.0" fill="none" stroke="hsl(162,65%,42%)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"><title>오염수: 오염수</title></polyline>
 <polygon points="132.0,234.0 127.0,228.0 137.0,228.0" fill="hsl(162,65%,42%)"/>
+</g>
 </g>
 <rect x="30" y="424" width="10" height="10" fill="hsl(162,65%,42%)"/><text x="43" y="432">오염수</text>
 <rect x="79" y="424" width="10" height="10" fill="hsl(67,65%,42%)"/><text x="92" y="432">적동 광석</text>

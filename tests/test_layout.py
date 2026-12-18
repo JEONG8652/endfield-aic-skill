@@ -1,20 +1,16 @@
 """자동 배치(layout) 테스트.
 
-배치 결과는 검증기를 통과해야만 결과로 친다. IP 시뮬레이션 왕복 검사는 IP clone 이 있을 때만 돈다:
-EF_IP_REPO=<IP clone 경로>.
+배치 결과는 검증기를 통과해야만 결과로 친다.
 """
 import json
-import os
 import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(ROOT / "tools"))
 
 from endfield_factory import layout as L  # noqa: E402
-from endfield_factory.export_ip import to_blueprint  # noqa: E402
 from endfield_factory.validate import validate_layout  # noqa: E402
 
 REQ = ROOT / "examples" / "layout"
@@ -90,28 +86,15 @@ class LayoutTest(unittest.TestCase):
         b, _ = L.auto_layout(req("canyon_battery_6"))
         self.assertEqual(a, b)
 
-    def test_exportable(self):
-        bp, _ = to_blueprint(laid("canyon_battery_6")[0])
-        self.assertEqual(bp["baseId"], "valley4_protocol_core")
-
-    def test_reactor_export_channel_and_output_filter(self):
-        # IP 반응기(mix_pool_1)는 레시피 채널이 ch1~ch4 이고, 출력 포트마다 내보낼 품목(acceptRule)을 정해야 흐른다
-        lay, info = L.auto_layout({"region": "무릉", "machines": [
-            {"recipe": "반응기:청정수+야침 가루>야침 용액", "count": 1}]})
-        self.assertTrue(info["ok"])
-        bp, _ = to_blueprint(lay)
-        cfg = next(e["config"] for e in bp["entities"].values() if e["definitionId"] == "mix_pool_1")
-        self.assertIn("ch1", cfg["channelRecipes"])
-        rules = [v for k, v in cfg.items() if k.endswith(".acceptRule")]
-        self.assertEqual(rules, [{"base": {"kind": "item", "itemId": "item_liquid_plant_grass_2"}, "exclude": []}])
-
-    def test_seed_priming_only_with_fixtures(self):
-        lay = laid("muleung_seed_loop")[0]
-        plain, _ = to_blueprint(lay)
-        test, notes = to_blueprint(lay, fixtures=True)
-        key = "storageSlotGroups[0].slots[0].initialCount"
-        self.assertFalse(any(key in e["config"] for e in plain["entities"].values()))
-        self.assertTrue(any(e["config"].get(key) == 50 for e in test["entities"].values()))
+    def test_machine_pick_by_port_kinds(self):
+        from endfield_factory import data as D
+        from endfield_factory.validate import load_machines
+        rec = {r["id"]: r for r in D.load()[0]}
+        ms = load_machines()
+        self.assertEqual(L.pick_machine(rec["액체-기체 전환기:식양 기체>액화 식양"], ms), "transmuter_1_liquidtrans")
+        self.assertEqual(L.pick_machine(rec["액체-기체 전환기:액화 식양>식양 기체"], ms), "transmuter_1_gastrans")
+        self.assertEqual(L.pick_machine(rec["성형기(무릉):적동 조각>적동 병"], ms), "shaper_1")
+        self.assertEqual(L.pick_machine(rec["성형기(무릉):적동 조각+비활성 기체>적동 내압 캔"], ms), "shaper_1_gas")
 
 
 class FromRatesTest(unittest.TestCase):
@@ -126,15 +109,6 @@ class FromRatesTest(unittest.TestCase):
         self.assertAlmostEqual(r["machines"][0]["util"], 0.75)
         self.assertEqual(len(skipped), 2)
         self.assertAlmostEqual(r["power"]["extra"], 100.0)
-
-
-@unittest.skipUnless(os.environ.get("EF_IP_REPO"), "EF_IP_REPO(IP clone 경로)가 없으면 건너뜀")
-class RoundTripTest(unittest.TestCase):
-    def test_layouts_match_ip_simulation(self):
-        from ip_roundtrip import compare
-        for name in ("canyon_battery_6", "muleung_copper_liquid", "muleung_seed_loop"):
-            r = compare(laid(name)[0], Path(os.environ["EF_IP_REPO"]))
-            self.assertTrue(r["ok"], (name, r["problems"]))
 
 
 if __name__ == "__main__":

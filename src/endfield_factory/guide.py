@@ -1,0 +1,171 @@
+"""게임에서 보고 따라 짓는 건설 안내서(HTML 한 파일).
+
+  efcli guide layout.json [-o 안내서.html]
+
+- 왼쪽: 격자 그림. 지금 단계의 설비·줄은 진하게, 지난 단계는 보통, 남은 단계는 흐리게.
+- 오른쪽: 단계 목록. 전력 기둥 → 설비(공정 앞쪽부터) → 벨트·파이프(깔 칸 묶음, 브릿지 위치).
+  ← → 키, 이전/다음 단추, 단계 누르기로 이동. 체크 표시는 브라우저에 저장된다.
+- 좌표는 배치 왼쪽 위 칸이 (0, 0), 오른쪽이 x+, 아래가 y+. 게임에서 기준점 한 칸을 정해 세면 된다.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+from . import render as R
+from . import validate as V
+from .helpers import FACE_KO, runs
+
+
+def _faces(p, want):
+    fs = []
+    for port in p.ports:
+        if port["dir"] == want and FACE_KO[port["face"]] not in fs:
+            fs.append(FACE_KO[port["face"]])
+    return "·".join(fs)
+
+
+def steps(v: V.Validator) -> list[dict]:
+    order = R.build_order(v)
+    out = []
+    bridges = {(p.x, p.y): p for p in v.placed.values() if p.m["id"] in V.BRIDGES}
+    seen_bridge = set()
+    lines = {ln["id"]: ln for ln in v.lines}
+    for s in order:
+        if s["what"] == "전력 기둥":
+            p = v.placed[s["uid"]]
+            out.append({"k": f"m:{p.uid}", "kind": "기둥", "title": f"전력 기둥 {p.uid}",
+                        "body": [f"왼쪽 위 칸 {(p.x, p.y)}, 2×2"]})
+        elif s["what"] in ("벨트", "파이프"):
+            ln = lines[s["uid"]]
+            body = runs(ln["path"])
+            if ln["spec"].get("from") == "external":
+                body.insert(0, f"외부에서 공급 {V.fmt(float(ln['spec'].get('rate', 0)))} PPM: 창고 반출구 등을 첫 칸 {tuple(ln['path'][0])}에 잇기")
+            if ln["spec"].get("to") == "external":
+                body.append(f"마지막 칸 {tuple(ln['path'][-1])}에서 밖으로: 창고 반입구 등에 잇기")
+            also = []
+            for c in ln["path"]:
+                if c in bridges and c not in seen_bridge:
+                    seen_bridge.add(c)
+                    also.append(f"m:{bridges[c].uid}")
+                    body.append(f"{c}에 {'물류' if ln['lane'] == 'belt' else '파이프'} 브릿지(다른 줄과 직각 교차)")
+            ppm = v.flow.get(ln["id"]) if hasattr(v, "flow") else None
+            out.append({"k": f"l:{ln['id']}", "kind": s["what"],
+                        "title": f"{s['what']} {ln['id']} — {ln['item']}" + (f" ({V.fmt(ppm)} PPM)" if ppm else ""),
+                        "body": body, "also": also})
+        elif s["uid"] in v.placed and v.placed[s["uid"]].m["id"] in V.BRIDGES:
+            continue    # 브릿지는 줄 단계에서 안내
+        else:
+            p = v.placed[s["uid"]]
+            body = [f"왼쪽 위 칸 {(p.x, p.y)}, 크기 {p.w}×{p.h} (차지 칸 x {p.x}~{p.x + p.w - 1}, y {p.y}~{p.y + p.h - 1})"]
+            ins, outs = _faces(p, "input"), _faces(p, "output")
+            if ins or outs:
+                body.append(f"방향: 입력 포트 {ins or '-'}쪽, 출력 포트 {outs or '-'}쪽 (회전 {p.rot}°)")
+            if s.get("recipe"):
+                body.append(f"레시피: {s['recipe']}")
+            if s.get("extra"):
+                body.append(s["extra"].lstrip(", "))
+            out.append({"k": f"m:{p.uid}", "kind": "설비", "title": f"{s['what']} {p.uid}", "body": body})
+    # 어느 줄에도 안 나온 브릿지
+    for c, p in bridges.items():
+        if c not in seen_bridge:
+            out.append({"k": f"m:{p.uid}", "kind": "설비", "title": f"브릿지 {p.uid}", "body": [f"칸 {c}"]})
+    return out
+
+
+PAGE = """<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>{title}</title>
+<style>
+body{{margin:0;font-family:system-ui,sans-serif;display:flex;height:100vh;color:#222}}
+#map{{flex:1;overflow:auto;background:#fff;border-right:1px solid #ccc}}
+#side{{width:420px;display:flex;flex-direction:column}}
+#head{{padding:10px 12px;border-bottom:1px solid #ddd}}
+#head h1{{font-size:16px;margin:0 0 6px}}
+#nav button{{font-size:14px;padding:4px 12px;margin-right:6px}}
+#list{{overflow:auto;flex:1;margin:0;padding:0;list-style:none}}
+#list li{{padding:8px 12px;border-bottom:1px solid #eee;cursor:pointer}}
+#list li.cur{{background:#fff4c2}}
+#list li.done .t{{color:#888;text-decoration:line-through}}
+#list .t{{font-weight:600}} #list .b{{font-size:13px;margin:4px 0 0 22px;color:#444}}
+#list .b div{{margin:2px 0}}
+.st{{font-size:12px;color:#666}} .bad{{color:#c00}}
+svg .el{{transition:opacity .15s}}
+svg.stepping .el{{opacity:.18}} svg.stepping .el.past{{opacity:.75}} svg.stepping .el.now{{opacity:1}}
+svg .el.now rect,svg .el.now polyline{{stroke:#e00;stroke-width:3}}
+svg .el.now polyline{{stroke-width:7}}
+</style></head><body>
+<div id="map">{svg}</div>
+<div id="side"><div id="head"><h1>{title}</h1>
+<div class="st">{status}</div>
+<div class="st">좌표: 배치 왼쪽 위 칸이 (0, 0), 오른쪽 x+, 아래 y+. ← → 키로 이동, 체크로 완료 표시.</div>
+<div id="nav"><button id="prev">← 이전</button><button id="next">다음 →</button><button id="all">전체 보기</button>
+<span id="pos" class="st"></span></div></div>
+<ol id="list"></ol></div>
+<script>
+const STEPS={steps};
+const KEY="efguide:{key}";
+const done=new Set(JSON.parse(localStorage.getItem(KEY)||"[]"));
+const svg=document.querySelector("#map svg"), list=document.getElementById("list");
+let cur=-1;
+STEPS.forEach((s,i)=>{{
+  const li=document.createElement("li");
+  li.innerHTML=`<label><input type="checkbox"> <span class="t">${{i+1}}. ${{s.title}}</span></label><div class="b">${{s.body.map(b=>`<div>${{b}}</div>`).join("")}}</div>`;
+  const cb=li.querySelector("input"); cb.checked=done.has(i); li.classList.toggle("done",cb.checked);
+  cb.addEventListener("click",e=>{{e.stopPropagation(); cb.checked?done.add(i):done.delete(i); li.classList.toggle("done",cb.checked);
+    localStorage.setItem(KEY,JSON.stringify([...done]));}});
+  li.addEventListener("click",()=>go(i)); list.appendChild(li);
+}});
+function go(i){{
+  cur=Math.max(-1,Math.min(STEPS.length-1,i));
+  const idx={{}}; STEPS.forEach((s,j)=>{{ [s.k,...(s.also||[])].forEach(k=>{{ if(!(k in idx)) idx[k]=j; }}); }});
+  svg.classList.toggle("stepping",cur>=0);
+  svg.querySelectorAll(".el").forEach(g=>{{const j=idx[g.dataset.k]; g.classList.toggle("now",j===cur);
+    g.classList.toggle("past",j!==undefined&&j<cur);}});
+  [...list.children].forEach((li,j)=>li.classList.toggle("cur",j===cur));
+  if(cur>=0){{ list.children[cur].scrollIntoView({{block:"nearest"}});
+    const g=svg.querySelector(`.el[data-k="${{CSS.escape(STEPS[cur].k)}}"]`); if(g&&g.scrollIntoView) g.scrollIntoView({{block:"nearest",inline:"nearest"}}); }}
+  document.getElementById("pos").textContent=cur>=0?`${{cur+1}} / ${{STEPS.length}}`:`전체 ${{STEPS.length}}단계`;
+}}
+document.getElementById("prev").onclick=()=>go(cur-1);
+document.getElementById("next").onclick=()=>go(cur+1);
+document.getElementById("all").onclick=()=>go(-1);
+document.addEventListener("keydown",e=>{{ if(e.key==="ArrowRight")go(cur+1); if(e.key==="ArrowLeft")go(cur-1); }});
+go(-1);
+</script></body></html>
+"""
+
+
+def guide_html(layout: dict, title: str | None = None) -> str:
+    res = V.validate_layout(layout)
+    v = res.pop("_validator")
+    title = title or layout.get("name") or "건설 안내"
+    if res["ok"]:
+        status = "검증 통과"
+    else:
+        status = f'<span class="bad">검증 실패: 오류 {len(res["errors"])}건 — 이 배치는 그대로 지으면 안 됩니다</span>'
+    sc = res.get("score") or {}
+    if sc.get("outputs_ppm"):
+        status += " · 반출: " + ", ".join(f"{k} {V.fmt(x)}/분" for k, x in sc["outputs_ppm"].items())
+    st = steps(v)
+    key = hashlib.md5(json.dumps(layout, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:10]
+    data = json.dumps(st, ensure_ascii=False).replace("</", "<\\/")
+    return PAGE.format(title=R.esc(title), svg=R.svg(v, res, title), status=status, steps=data, key=key)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="efcli guide", description="게임에서 따라 짓는 건설 안내서(HTML)")
+    ap.add_argument("layout", type=Path)
+    ap.add_argument("-o", "--out", type=Path)
+    a = ap.parse_args(argv)
+    layout = json.loads(a.layout.read_text(encoding="utf-8"))
+    out = a.out or a.layout.with_suffix(".guide.html")
+    out.write_text(guide_html(layout, layout.get("name") or a.layout.stem), encoding="utf-8")
+    print(out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

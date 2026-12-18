@@ -46,9 +46,6 @@ from .validate import (BELT_PPM, BRIDGES, DIRS, FACES, OPP, PIPE_PPM, POLE, UPKE
 
 CAP = {"belt": BELT_PPM, "pipe": PIPE_PPM}
 EPS = 1e-6
-PIPE_WORDS = ("기체", "용액", "청정수", "오염수", "폐액", "침적물", "액화", "수증기")
-
-
 class LayoutError(Exception):
     pass
 
@@ -57,21 +54,34 @@ class LayoutError(Exception):
 # 데이터
 # ---------------------------------------------------------------------------
 
-def _ip_items(data_dir=None):
-    d = Path(data_dir) if data_dir else D.DATA_DIR
-    try:
-        return json.loads((d / "ip_map.json").read_text(encoding="utf-8"))["items"]
-    except FileNotFoundError:
-        return {}
+def item_lane(item: str) -> str:
+    return "belt" if D.phase(item) == "solid" else "pipe"
 
 
-def item_lane(item: str, ip_items: dict) -> str:
-    iid = ip_items.get(item, "")
-    if iid.startswith(("item_liquid", "item_gas")):
-        return "pipe"
-    if iid:
-        return "belt"
-    return "pipe" if any(w in item for w in PIPE_WORDS) else "belt"
+def _group_takes(group: str, item: str) -> bool:
+    ph = D.phase(item)
+    g = (group or "").split("_")[0]
+    return {"item": ph == "solid", "gas": ph == "gas", "liquid": ph == "liquid",
+            "fluid": ph != "solid"}.get(g, True)
+
+
+def pick_machine(recipe: dict, machines: dict) -> str | None:
+    """레시피의 설비 이름(name_ko)이 같은 설비 중, 입출력 품목을 받을 포트(종류·방향·포트 묶음 이름)가 모두
+    있는 것. 여럿이면 남는 포트가 가장 적은 것(예: 성형기 일반형 vs 기체 입력형)."""
+    best = None
+    for k, m in machines.items():
+        if recipe["machine"] not in (m.get("name_ko") or []):
+            continue
+        ports = [p for p in m["ports"] if p.get("group") != UPKEEP_GROUP]
+        ios = [(io["item"], "input") for io in recipe["inputs"]] + [(io["item"], "output") for io in recipe["outputs"]]
+        if not all(any(p["dir"] == d and p["lane"] == item_lane(it) and _group_takes(p.get("group"), it) for p in ports)
+                   for it, d in ios):
+            continue
+        used = {(item_lane(it), d) for it, d in ios}
+        spare = sum(1 for p in ports if (p["lane"], p["dir"]) not in used)
+        if best is None or spare < best[0]:
+            best = (spare, k)
+    return best[1] if best else None
 
 
 def net_rates(recipe: dict, upkeep_port: bool = False) -> dict:
@@ -235,16 +245,13 @@ def _assign(lines, consumers, free_in, cap):
     return best[0]
 
 
-def build_units(req: dict, recipes: dict, machines: dict, ip_items: dict, ipmap_recipes: dict):
+def build_units(req: dict, recipes: dict, machines: dict):
     specs = []
     for s in req["machines"]:
         r = recipes.get(s["recipe"])
         if not r:
             raise LayoutError(f"레시피 없음: {s['recipe']}")
-        mid = s.get("id") or (ipmap_recipes.get(s["recipe"]) or {}).get("ip_machine")
-        if not mid:
-            cands = [k for k, m in machines.items() if r["machine"] in (m.get("name_ko") or [])]
-            mid = cands[0] if cands else None
+        mid = s.get("id") or pick_machine(r, machines)
         if not mid or mid not in machines:
             raise LayoutError(f"{s['recipe']}: 설비 id 를 정할 수 없습니다. 'id' 를 지정하세요")
         specs.append((s["recipe"], mid, int(s.get("count", 1)), float(s.get("util", 1.0))))
@@ -267,7 +274,7 @@ def _short(r):
 UPK = "\t유지"   # plan_item 안에서 '설비의 상시 소모 포트' 를 일반 입력과 구분하는 꼬리표
 
 
-def wiring(insts, machines, ip_items):
+def wiring(insts, machines):
     by = {i.uid: i for i in insts}
     items = sorted({k[len(upkeep_key("")):] if k.startswith(upkeep_key("")) else k for i in insts for k in i.net})
     free_out, free_in = {}, {}
@@ -279,7 +286,7 @@ def wiring(insts, machines, ip_items):
             free_in[(i.uid + UPK, lane)] = port_count(m, lane, "input", upkeep=True)
     plans = []
     for item in items:
-        lane = item_lane(item, ip_items)
+        lane = item_lane(item)
         uk = upkeep_key(item)
         prod = [(i.uid, i.net[item]) for i in insts if i.net.get(item, 0) > 0]
         cons = ([(i.uid, -i.net[item]) for i in insts if i.net.get(item, 0) < 0]
@@ -778,20 +785,15 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
     recipes_l, regions = D.load(data_dir)
     recipes = {r["id"]: r for r in recipes_l}
     machines = load_machines(data_dir)
-    ip_items = _ip_items(data_dir)
-    try:
-        ipr = json.loads(((Path(data_dir) if data_dir else D.DATA_DIR) / "ip_map.json").read_text(encoding="utf-8"))["recipes"]
-    except FileNotFoundError:
-        ipr = {}
     region = req.get("region", "")
     area = req.get("area")
-    insts, g = build_units(req, recipes, machines, ip_items, ipr)
+    insts, g = build_units(req, recipes, machines)
     last_err = None
     for gx, gy in ((2, 4), (3, 6), (4, 8), (5, 11), (6, 14)):
         for i in insts:
             i.x = i.y = 0
         try:
-            plans = wiring(insts, machines, ip_items)
+            plans = wiring(insts, machines)
             unit_area = None if (area and g > 1) else area
             unit = layout_unit(insts, plans, machines, recipes, region, gx, gy, unit_area)
         except LayoutError as e:
@@ -851,7 +853,7 @@ def request_from_rates(res: dict, region: str) -> tuple[dict, list]:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="efcli layout", description=__doc__,
+    ap = argparse.ArgumentParser(prog="efcli draft", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("request", type=Path, help="배치 요청 JSON 또는 rates --json 결과(--from-rates)")
     ap.add_argument("-o", "--out", type=Path)

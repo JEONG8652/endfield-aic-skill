@@ -82,6 +82,7 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
         fill = "#ddd" if mid not in V.LOGISTIC_NODES | V.BRIDGES else "#999"
         if mid == V.POLE:
             fill = "#f3e08a"
+        out.append(f'<g class="el" data-k="m:{esc(p.uid)}">')
         out.append(f'<rect x="{p.x * CELL + 1}" y="{p.y * CELL + 1}" width="{p.w * CELL - 2}" height="{p.h * CELL - 2}" '
                    f'fill="{fill}" stroke="#333" rx="3"><title>{esc(v._name(p))} {esc(", ".join(r["id"] for r in p.recipes))}</title></rect>')
         if p.w * p.h > 1:
@@ -99,11 +100,13 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
                 out.append(f'<rect x="{px - 3}" y="{py - 3}" width="6" height="6" fill="{col}"/>')
             else:
                 out.append(f'<circle cx="{px}" cy="{py}" r="3.5" fill="{col}"/>')
+        out.append("</g>")
     # 벨트·파이프
     for ln in v.lines:
         if not ln.get("path"):
             continue
         col = item_color(ln["item"] or "?")
+        out.append(f'<g class="el" data-k="l:{esc(ln["id"])}">')
         pts = " ".join(f"{c[0] * CELL + CELL / 2},{c[1] * CELL + CELL / 2}" for c in ln["path"])
         width = 4 if ln["lane"] == "belt" else 8
         op = 0.9 if ln["lane"] == "belt" else 0.55
@@ -120,6 +123,7 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
             dx, dy = b[0] - a[0], b[1] - a[1]
             out.append(f'<polygon points="{ex + dx * 6},{ey + dy * 6} {ex - dy * 5},{ey + dx * 5} {ex + dy * 5},{ey - dx * 5}" '
                        f'fill="{col}"/>')
+        out.append("</g>")
     # 오류 위치 표시
     bad = {e["where"] for e in res["errors"]}
     for p in v.placed.values():

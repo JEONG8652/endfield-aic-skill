@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="444" height="488" font-family="sans-serif" font-size="10">
+<svg xmlns="http://www.w3.org/2000/svg" width="897" height="488" font-family="sans-serif" font-size="10">
+<defs><clipPath id="area"><rect x="0" y="0" width="384" height="408"/></clipPath></defs>
 <text x="30" y="16" font-size="13">4번 협곡 데모: 페리움 광석 30 → 정련로 2대 → 부품 가공기 → 페리움 부품 30 PPM — 검증 통과</text>
 <g transform="translate(30,34)">
 <rect x="0" y="0" width="384" height="408" fill="#fafafa" stroke="#999"/>
@@ -45,13 +46,18 @@
 <text x="-22" y="132" fill="#888">5</text>
 <text x="-22" y="252" fill="#888">10</text>
 <text x="-22" y="372" fill="#888">15</text>
+<g clip-path="url(#area)">
 <rect x="24" y="-24" width="288" height="288" fill="none" stroke="#d4b000" stroke-dasharray="4 3"/>
 <rect x="-72" y="168" width="288" height="288" fill="none" stroke="#d4b000" stroke-dasharray="4 3"/>
+</g>
+<g class="el" data-k="m:S1">
 <rect x="145" y="25" width="22" height="22" fill="#999" stroke="#333" rx="3"><title>분류기[S1] </title></rect>
 <rect x="153.0" y="24.0" width="6" height="6" fill="#1a7f37"/>
 <rect x="162.0" y="33.0" width="6" height="6" fill="#cf222e"/>
 <rect x="144.0" y="33.0" width="6" height="6" fill="#cf222e"/>
 <rect x="153.0" y="42.0" width="6" height="6" fill="#cf222e"/>
+</g>
+<g class="el" data-k="m:F1">
 <rect x="49" y="73" width="70" height="70" fill="#ddd" stroke="#333" rx="3"><title>정련로[F1] 정련로:페리움 광석&gt;페리움 조각</title></rect>
 <text x="52" y="85" font-weight="bold">F1</text>
 <text x="52" y="97">정련로</text>
@@ -61,6 +67,8 @@
 <rect x="105.0" y="138.0" width="6" height="6" fill="#cf222e"/>
 <rect x="81.0" y="138.0" width="6" height="6" fill="#cf222e"/>
 <rect x="57.0" y="138.0" width="6" height="6" fill="#cf222e"/>
+</g>
+<g class="el" data-k="m:F2">
 <rect x="193" y="73" width="70" height="70" fill="#ddd" stroke="#333" rx="3"><title>정련로[F2] 정련로:페리움 광석&gt;페리움 조각</title></rect>
 <text x="196" y="85" font-weight="bold">F2</text>
 <text x="196" y="97">정련로</text>
@@ -70,11 +78,15 @@
 <rect x="249.0" y="138.0" width="6" height="6" fill="#cf222e"/>
 <rect x="225.0" y="138.0" width="6" height="6" fill="#cf222e"/>
 <rect x="201.0" y="138.0" width="6" height="6" fill="#cf222e"/>
+</g>
+<g class="el" data-k="m:C1">
 <rect x="145" y="193" width="22" height="22" fill="#999" stroke="#333" rx="3"><title>합류기[C1] </title></rect>
 <rect x="153.0" y="192.0" width="6" height="6" fill="#1a7f37"/>
 <rect x="162.0" y="201.0" width="6" height="6" fill="#1a7f37"/>
 <rect x="144.0" y="201.0" width="6" height="6" fill="#1a7f37"/>
 <rect x="153.0" y="210.0" width="6" height="6" fill="#cf222e"/>
+</g>
+<g class="el" data-k="m:P1">
 <rect x="121" y="265" width="70" height="70" fill="#ddd" stroke="#333" rx="3"><title>부품 가공기[P1] 부품 가공기:페리움 조각&gt;페리움 부품</title></rect>
 <text x="124" y="277" font-weight="bold">P1</text>
 <text x="124" y="289">부품 가공기</text>
@@ -84,25 +96,44 @@
 <rect x="177.0" y="330.0" width="6" height="6" fill="#cf222e"/>
 <rect x="153.0" y="330.0" width="6" height="6" fill="#cf222e"/>
 <rect x="129.0" y="330.0" width="6" height="6" fill="#cf222e"/>
+</g>
+<g class="el" data-k="m:pole1">
 <rect x="145" y="97" width="46" height="46" fill="#f3e08a" stroke="#333" rx="3"><title>전력 기둥[pole1] </title></rect>
 <text x="148" y="109" font-weight="bold">pole1</text>
 <text x="148" y="121">전력 기둥</text>
+</g>
+<g class="el" data-k="m:pole2">
 <rect x="49" y="289" width="46" height="46" fill="#f3e08a" stroke="#333" rx="3"><title>전력 기둥[pole2] </title></rect>
 <text x="52" y="301" font-weight="bold">pole2</text>
 <text x="52" y="313">전력 기둥</text>
+</g>
+<g class="el" data-k="l:광석 공급">
 <circle cx="156.0" cy="12.0" r="4" fill="hsl(103,65%,42%)" opacity="0.9"><title>광석 공급: 페리움 광석</title></circle>
+</g>
+<g class="el" data-k="l:분기 서">
 <polyline points="132.0,36.0 108.0,36.0 108.0,60.0" fill="none" stroke="hsl(103,65%,42%)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"><title>분기 서: 페리움 광석</title></polyline>
 <polygon points="108.0,66.0 103.0,60.0 113.0,60.0" fill="hsl(103,65%,42%)"/>
+</g>
+<g class="el" data-k="l:분기 동">
 <polyline points="180.0,36.0 204.0,36.0 204.0,60.0" fill="none" stroke="hsl(103,65%,42%)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"><title>분기 동: 페리움 광석</title></polyline>
 <polygon points="204.0,66.0 199.0,60.0 209.0,60.0" fill="hsl(103,65%,42%)"/>
+</g>
+<g class="el" data-k="l:F1 출력">
 <polyline points="108.0,156.0 132.0,156.0 132.0,180.0 132.0,204.0" fill="none" stroke="hsl(337,65%,42%)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"><title>F1 출력: 페리움 조각</title></polyline>
 <polygon points="132.0,210.0 127.0,204.0 137.0,204.0" fill="hsl(337,65%,42%)"/>
+</g>
+<g class="el" data-k="l:F2 출력">
 <polyline points="204.0,156.0 180.0,156.0 180.0,180.0 180.0,204.0" fill="none" stroke="hsl(337,65%,42%)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"><title>F2 출력: 페리움 조각</title></polyline>
 <polygon points="180.0,210.0 175.0,204.0 185.0,204.0" fill="hsl(337,65%,42%)"/>
+</g>
+<g class="el" data-k="l:합류">
 <polyline points="156.0,228.0 156.0,252.0" fill="none" stroke="hsl(337,65%,42%)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"><title>합류: 페리움 조각</title></polyline>
 <polygon points="156.0,258.0 151.0,252.0 161.0,252.0" fill="hsl(337,65%,42%)"/>
+</g>
+<g class="el" data-k="l:부품 반출">
 <polyline points="156.0,348.0 156.0,372.0" fill="none" stroke="hsl(353,65%,42%)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"><title>부품 반출: 페리움 부품</title></polyline>
 <polygon points="156.0,378.0 151.0,372.0 161.0,372.0" fill="hsl(353,65%,42%)"/>
+</g>
 </g>
 <rect x="30" y="448" width="10" height="10" fill="hsl(103,65%,42%)"/><text x="43" y="456">페리움 광석</text>
 <rect x="112" y="448" width="10" height="10" fill="hsl(353,65%,42%)"/><text x="125" y="456">페리움 부품</text>

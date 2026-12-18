@@ -1,0 +1,68 @@
+THIRD-PARTY NOTICES / 제3자 고지
+
+이 저장소는 아래 오픈소스 프로젝트를 참고했습니다. 각 프로젝트의 저작권 표기와 라이선스 전문을 그대로 싣습니다.
+This repository references the open-source projects below. Their copyright notices and license texts are reproduced verbatim.
+
+------------------------------------------------------------------------
+1. IndustrialPlanner — https://github.com/hsyhhssyy/IndustrialPlanner
+   참고 커밋 / referenced commit: 46b04917
+   쓰인 곳 / used for:
+     - data/machines.json: 설비 크기·포트·범위를 tools/import_industrialplanner.py 로 가져옴
+       (machine sizes, ports and ranges imported by tools/import_industrialplanner.py)
+     - tools/xcheck_ip_recipes.py: 레시피 대조(보고서만, 데이터 복사 없음)
+       (recipe cross-check, report only)
+   주의 / note: 설비 수치는 게임에서 추출된 값으로, 그 권리는 MIT 라이선스와 별개로 게임사에 있습니다.
+     Machine values originate from the game; rights to game data belong to its publisher, separately from the MIT license.
+
+MIT License
+
+Copyright (c) 2026 hsyhhssyy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------
+2. endfield-calc — https://github.com/jambochen/endfield-calc
+   참고 커밋 / referenced commit: 49930bd
+   쓰인 곳 / used for:
+     - tools/crosscheck_calc.py: 레시피 대조(보고서만, 데이터 복사 없음)
+       (recipe cross-check, report only)
+     - source/endfieldrecipies.md 의 추가 레시피 33개는 이 대조로 찾아 재희 님이 확인한 뒤 원본 문서에 적은 것
+       (33 recipes added to the source document after cross-check and manual confirmation)
+
+MIT License
+
+Copyright (c) 2026 JamboChen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
