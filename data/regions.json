@@ -4,7 +4,7 @@
   "game_version": "1.7",
   "generated_by": "tools/convert_md.py",
   "source": "source/muleung_extraction_limits.md",
-  "source_sha256": "af8d42e4301ef4bdcc9fa5c5ece6a6bb6e310006c15ac1c2a98b8041e650f993"
+  "source_sha256": "29363a4402695f774644091be8ce81d902cb165214c8f3fd10c2a53ad0b5f823"
  },
  "regions": {
   "무릉": {
@@ -48,8 +48,6 @@
    },
    "unlimited": [
     "청정수",
-    "야침 용액",
-    "금초 용액",
     "산성 침적물"
    ]
   },

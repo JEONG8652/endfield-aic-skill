@@ -83,10 +83,10 @@ class TestSolve(unittest.TestCase):
         self.assertGreaterEqual(res["power_generated"] + 1e-6, res["power"])
 
     def test_liquid_sikyang_not_extracted(self):
-        # 액화 식양·액화 중식양은 자연 채취 자원이 아님(재희 님 확인, 2026-12-18)
+        # 자연 채취 가능한 액체는 청정수·산성 침적물뿐(재희 님 확인, 2026-12-18)
         sup = R.raw_supply(RECIPES, REGIONS, "무릉")
-        self.assertNotIn("액화 식양", sup)
-        self.assertNotIn("액화 중식양", sup)
+        liquids = {k for k in sup if D.phase(k) == "liquid"}
+        self.assertEqual(liquids, {"청정수", "산성 침적물"})
 
     def test_regression_muleung_max(self):
         # 명세 §3-7 무릉 최대 활용안. 무재고전송: 고운 오리지늄 가루 1500/시간 = 25 PPM 외부 공급.
