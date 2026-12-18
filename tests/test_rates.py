@@ -89,22 +89,25 @@ class TestSolve(unittest.TestCase):
         self.assertEqual(liquids, {"청정수", "산성 침적물"})
 
     def test_regression_muleung_max(self):
-        # 명세 §3-7 무릉 최대 활용안. 무재고전송: 고운 오리지늄 가루 1500/시간 = 25 PPM 외부 공급.
-        # 분화 명회로, 전력은 외부(전력 수지 제외) 조건에서 배터리 16.25 = (600/2 + 25)/20.
-        kw = dict(supply_extra={"고운 오리지늄 가루": 25.0}, split_forge=True, power_balance=False)
-        res = solve({"작동 부품": 20, "중식양": 89.4, "고급 야침 주사약": 5},
-                    {"고용량 무릉 배터리": 1, "중식양": 0.1, "작동 부품": 0.1}, **kw)
+        # 명세 §3-7 무릉 최대 활용안. 기본 조건(재희 님 확인): 전력 자급, 분화 명회로.
+        # 무재고전송: 고운 오리지늄 가루 1500/시간 = 25 PPM 외부 공급.
+        tgt = {"작동 부품": 20, "중식양": 89.4, "고급 야침 주사약": 5}
+        mx = {"고용량 무릉 배터리": 1, "중식양": 0.1, "작동 부품": 0.1}
+        sup = {"고운 오리지늄 가루": 25.0}
+        res = solve(tgt, mx, supply_extra=sup)
         self.assertEqual(res["status"], "optimal")
-        self.assertAlmostEqual(res["maximized"]["고용량 무릉 배터리"], 16.25, places=3)
-        self.assertAlmostEqual(raw(res, "적동 광석"), 600.0, places=3)
+        # 생산 16.25 = (오리지늄 광물 600/2 + 25)/20, 그중 0.966 을 열에너지 뱅크에서 태워 순 15.284
+        self.assertAlmostEqual(res["maximized"]["고용량 무릉 배터리"], 15.284375, places=3)
+        made = sum(s["outputs"].get("고용량 무릉 배터리", 0) for s in res["stages"])
+        self.assertAlmostEqual(made, 16.25, places=3)
         self.assertAlmostEqual(raw(res, "식양 기체"), 360.0, places=3)
         self.assertAlmostEqual(raw(res, "오리지늄 광물"), 600.0, places=3)
+        self.assertGreaterEqual(res["power_generated"] + 1e-6, res["power"])
         self.assertEqual(res["violations"], [])
-        # 전력 자급이면 일부 배터리를 열에너지 뱅크에서 태워 그보다 적다
-        res2 = solve({"작동 부품": 20, "중식양": 89.4, "고급 야침 주사약": 5}, {"고용량 무릉 배터리": 1},
-                     supply_extra={"고운 오리지늄 가루": 25.0}, split_forge=True)
-        self.assertLess(res2["maximized"]["고용량 무릉 배터리"], 16.25)
-        self.assertGreaterEqual(res2["power_generated"] + 1e-6, res2["power"])
+        # 참고: 전력을 외부에서 받는다면 예전 기준 16.2(16.25)와 같아진다
+        res2 = solve(tgt, mx, supply_extra=sup, power_balance=False)
+        self.assertAlmostEqual(res2["maximized"]["고용량 무릉 배터리"], 16.25, places=3)
+        self.assertAlmostEqual(raw(res2, "적동 광석"), 600.0, places=3)
 
     def test_max_working_parts_copper_bound(self):
         res = solve({}, {"작동 부품": 1})

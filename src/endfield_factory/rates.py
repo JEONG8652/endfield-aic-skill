@@ -73,7 +73,7 @@ def _ppm(qty, time_s):
     return qty * 60.0 / time_s
 
 
-def build_procs(recipes: list[dict], region: str, split_forge: bool = False, power_balance: bool = True) -> list[Proc]:
+def build_procs(recipes: list[dict], region: str, split_forge: bool = True, power_balance: bool = True) -> list[Proc]:
     allowed = {region} | ({"4번 협곡"} if region == "무릉" else set())
     procs: list[Proc] = []
     machine_limit = {}
@@ -191,7 +191,7 @@ def _relevant(procs, targets, supply):
 
 
 def solve(recipes, regions, region, targets: dict, maximize: dict | None = None,
-          supply_extra: dict | None = None, split_forge=False, forbid=(), use_scipy=True,
+          supply_extra: dict | None = None, split_forge=True, forbid=(), use_scipy=True,
           power_balance: bool = True) -> dict:
     procs = [p for p in build_procs(recipes, region, split_forge, power_balance)
              if not any(f and (f == p.id or f == p.machine) for f in forbid)]
@@ -481,14 +481,15 @@ def main(argv=None) -> int:
     ap.add_argument("--maximize", "-m", action="append", help="'아이템=가중치' 상한 안에서 최대화")
     ap.add_argument("--supply", action="append", help="'아이템=PPM' 외부 공급(채집품 등)")
     ap.add_argument("--forbid", action="append", default=[], help="쓰지 않을 레시피 id 또는 설비 이름")
-    ap.add_argument("--split-forge", action="store_true", help="명/회/형 영역에 분화 명회로 사용(층당 3 PPM)")
-    ap.add_argument("--no-power-balance", action="store_true", help="전력을 수지에 넣지 않고 소비량만 보고")
+    ap.add_argument("--no-split-forge", action="store_true",
+                    help="분화 명회로를 배치할 수 없을 때: 일반 명회로(영역당 식양 기체 24 PPM)로 계산. 기본은 분화 명회로(12 PPM)")
+    ap.add_argument("--no-power-balance", action="store_true", help="참고용: 전력을 수지에 넣지 않고 소비량만 보고(기본은 자급)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--no-scipy", action="store_true", help="scipy 가 있어도 내장 풀이기 사용")
     a = ap.parse_args(argv)
     recipes, regions = D.load()
     res = solve(recipes, regions, a.region, _parse_kv(a.target), _parse_kv(a.maximize), _parse_kv(a.supply),
-                a.split_forge, a.forbid, use_scipy=not a.no_scipy, power_balance=not a.no_power_balance)
+                not a.no_split_forge, a.forbid, use_scipy=not a.no_scipy, power_balance=not a.no_power_balance)
     sys.stdout.write(to_json(res) if a.json else render_text(res))
     return 0 if res["status"] == "optimal" else 1
 
