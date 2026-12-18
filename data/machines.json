@@ -1,0 +1,5196 @@
+{
+ "schema": 1,
+ "source": {
+  "name": "IndustrialPlanner",
+  "license": "MIT (비공개 저장소 개인용)",
+  "commit": "46b04917"
+ },
+ "coords": "회전 0, 왼쪽 위 (0,0), x 오른쪽 +, y 아래 +. 회전은 시계 방향 90° 단위",
+ "machines": [
+  {
+   "id": "storager_1",
+   "name_ko": [],
+   "name_en": "Protocol Stash",
+   "name_zh": "协议储存箱",
+   "w": 3,
+   "h": 3,
+   "power": 5,
+   "requires_power": true,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "log_hongs_bus",
+   "name_ko": [],
+   "name_en": "Depot Bus Section",
+   "name_zh": "存取线基段",
+   "w": 4,
+   "h": 8,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "log_hongs_bus_source",
+   "name_ko": [],
+   "name_en": "Depot Bus Port",
+   "name_zh": "存取线源桩",
+   "w": 4,
+   "h": 4,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "unloader_1",
+   "name_ko": [],
+   "name_en": "Depot Unloader",
+   "name_zh": "仓库取货口",
+   "w": 3,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "mix_pool_1",
+   "name_ko": [
+    "반응기"
+   ],
+   "name_en": "Reactor Crucible",
+   "name_zh": "反应池",
+   "w": 5,
+   "h": 5,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      3,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output_a"
+    },
+    {
+     "pos": [
+      4,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output_b"
+    },
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": true,
+    "date": "2026-12-18"
+   }
+  },
+  {
+   "id": "grinder_1",
+   "name_ko": [
+    "분쇄기",
+    "분쇄기(무릉)"
+   ],
+   "name_en": "Shredding Unit",
+   "name_zh": "粉碎机",
+   "w": 3,
+   "h": 3,
+   "power": 5,
+   "requires_power": true,
+   "ui_group": "basicProduction",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "filling_pd_mc_1_liquid",
+   "name_ko": [
+    "충진기(액체)",
+    "충진기(기체)"
+   ],
+   "name_en": "Filling Unit",
+   "name_zh": "灌装机",
+   "w": 6,
+   "h": 4,
+   "power": 20,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": "filling_pd_mc_1",
+   "variant": "liquid",
+   "ports": [
+    {
+     "pos": [
+      5,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      5,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "filling_pd_mc_1",
+   "name_ko": [
+    "충진기(기본)"
+   ],
+   "name_en": "Filling Unit",
+   "name_zh": "灌装机",
+   "w": 6,
+   "h": 4,
+   "power": 20,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": "filling_pd_mc_1",
+   "variant": "normal",
+   "ports": [
+    {
+     "pos": [
+      5,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      5,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "belt_straight_1x1",
+   "name_ko": [
+    "컨베이어 벨트"
+   ],
+   "name_en": "Straight Belt",
+   "name_zh": "直线传送带",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "hidden",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "belt_turn_cw_1x1",
+   "name_ko": [],
+   "name_en": "CW Turn Belt",
+   "name_zh": "顺时针转角带",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "hidden",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "belt_turn_ccw_1x1",
+   "name_ko": [],
+   "name_en": "CCW Turn Belt",
+   "name_zh": "逆时针转角带",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "hidden",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "log_splitter",
+   "name_ko": [
+    "분류기"
+   ],
+   "name_en": "Splitter",
+   "name_zh": "分流器",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "beltLogistics",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "W",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "log_converger",
+   "name_ko": [
+    "합류기"
+   ],
+   "name_en": "Converger",
+   "name_zh": "汇流器",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "beltLogistics",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "log_connector",
+   "name_ko": [
+    "물류 브릿지"
+   ],
+   "name_en": "Connector",
+   "name_zh": "桥接器",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "beltLogistics",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_ns"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_ns"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_ns"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_ns"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_ew"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_ew"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "W",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_ew"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_ew"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "pipe_straight_1x1",
+   "name_ko": [
+    "파이프"
+   ],
+   "name_en": "Straight Pipe",
+   "name_zh": "直线管道",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "hidden",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "pipe_turn_cw_1x1",
+   "name_ko": [],
+   "name_en": "CW Turn Pipe",
+   "name_zh": "顺时针转角管",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "hidden",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "pipe_turn_ccw_1x1",
+   "name_ko": [],
+   "name_en": "CCW Turn Pipe",
+   "name_zh": "逆时针转角管",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "hidden",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "pipe_splitter",
+   "name_ko": [
+    "파이프 분류기"
+   ],
+   "name_en": "Pipe Splitter",
+   "name_zh": "管道分流器",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "pipeLogistics",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "W",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "pipe_converger",
+   "name_ko": [
+    "파이프 합류기"
+   ],
+   "name_en": "Pipe Converger",
+   "name_zh": "管道汇流器",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "pipeLogistics",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "pipe_connector",
+   "name_ko": [
+    "파이프 물류 브릿지"
+   ],
+   "name_en": "Pipe Connector",
+   "name_zh": "管道桥接器",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "pipeLogistics",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input_ns"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input_ns"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output_ns"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output_ns"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input_ew"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input_ew"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "W",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output_ew"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output_ew"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "udpipe_loader_1",
+   "name_ko": [],
+   "name_en": "Conduit Inlet",
+   "name_zh": "暗管入口",
+   "w": 3,
+   "h": 3,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "udpipe_unloader_1",
+   "name_ko": [],
+   "name_en": "Conduit Outlet",
+   "name_zh": "暗管出口",
+   "w": 3,
+   "h": 3,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      2,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "loader_1",
+   "name_ko": [],
+   "name_en": "Depot Loader",
+   "name_zh": "仓库存货口",
+   "w": 3,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "furnance_1",
+   "name_ko": [
+    "정련로"
+   ],
+   "name_en": "Refining Unit",
+   "name_zh": "精炼炉",
+   "w": 3,
+   "h": 3,
+   "power": 5,
+   "requires_power": true,
+   "ui_group": "basicProduction",
+   "variant_of": "furnance_1",
+   "variant": "normal",
+   "ports": [
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": true,
+    "date": "2026-12-18"
+   }
+  },
+  {
+   "id": "furnance_1_liquid",
+   "name_ko": [
+    "정련로(액체)"
+   ],
+   "name_en": "Refining Unit",
+   "name_zh": "精炼炉",
+   "w": 3,
+   "h": 3,
+   "power": 5,
+   "requires_power": true,
+   "ui_group": "basicProduction",
+   "variant_of": "furnance_1",
+   "variant": "liquid",
+   "ports": [
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      2,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    },
+    {
+     "pos": [
+      2,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": true,
+    "date": "2026-12-18"
+   }
+  },
+  {
+   "id": "cmpt_mc_1",
+   "name_ko": [
+    "부품 가공기",
+    "부품 가공기(무릉)"
+   ],
+   "name_en": "Fitting Unit",
+   "name_zh": "配件机",
+   "w": 3,
+   "h": 3,
+   "power": 20,
+   "requires_power": true,
+   "ui_group": "basicProduction",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "shaper_1",
+   "name_ko": [
+    "성형기",
+    "성형기(무릉)"
+   ],
+   "name_en": "Moulding Unit",
+   "name_zh": "塑形机",
+   "w": 3,
+   "h": 3,
+   "power": 10,
+   "requires_power": true,
+   "ui_group": "basicProduction",
+   "variant_of": "shaper_1",
+   "variant": "normal",
+   "ports": [
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "shaper_1_gas",
+   "name_ko": [
+    "성형기(무릉)"
+   ],
+   "name_en": "Moulding Unit",
+   "name_zh": "塑形机",
+   "w": 3,
+   "h": 3,
+   "power": 10,
+   "requires_power": true,
+   "ui_group": "basicProduction",
+   "variant_of": "shaper_1",
+   "variant": "gas",
+   "ports": [
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "gas_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "seedcol_1",
+   "name_ko": [
+    "씨앗추출기"
+   ],
+   "name_en": "Seed-Picking Unit",
+   "name_zh": "采种机",
+   "w": 5,
+   "h": 5,
+   "power": 10,
+   "requires_power": true,
+   "ui_group": "basicProduction",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      4,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "planter_1",
+   "name_ko": [
+    "재배기(기본)"
+   ],
+   "name_en": "Planting Unit",
+   "name_zh": "种植机",
+   "w": 5,
+   "h": 5,
+   "power": 20,
+   "requires_power": true,
+   "ui_group": "basicProduction",
+   "variant_of": "planter_1",
+   "variant": "normal",
+   "ports": [
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      4,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "planter_1_liquid",
+   "name_ko": [
+    "재배기(액체)"
+   ],
+   "name_en": "Planting Unit",
+   "name_zh": "种植机",
+   "w": 5,
+   "h": 5,
+   "power": 20,
+   "requires_power": true,
+   "ui_group": "basicProduction",
+   "variant_of": "planter_1",
+   "variant": "liquid",
+   "ports": [
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      2
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      4,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "winder_1",
+   "name_ko": [
+    "장비 부품 합성기(4번 협곡)",
+    "장비 부품 합성기(무릉)"
+   ],
+   "name_en": "Gearing Unit",
+   "name_zh": "装备原件机",
+   "w": 6,
+   "h": 4,
+   "power": 10,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      5,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      5,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "tools_asm_mc_1",
+   "name_ko": [
+    "포장기(4번 협곡)",
+    "포장기(무릉)"
+   ],
+   "name_en": "Packaging Unit",
+   "name_zh": "封装机",
+   "w": 6,
+   "h": 4,
+   "power": 20,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      5,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      5,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "thickener_1",
+   "name_ko": [
+    "연마기"
+   ],
+   "name_en": "Grinding Unit",
+   "name_zh": "研磨机",
+   "w": 6,
+   "h": 4,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      5,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      5,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "power_sta_1",
+   "name_ko": [
+    "열에너지 뱅크"
+   ],
+   "name_en": "Thermal Bank",
+   "name_zh": "热能池",
+   "w": 2,
+   "h": 2,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "mix_pool_2",
+   "name_ko": [
+    "확장 반응기"
+   ],
+   "name_en": "Expanded Crucible",
+   "name_zh": "扩容反应池",
+   "w": 6,
+   "h": 5,
+   "power": 100,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      4,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      5,
+      3
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output_a"
+    },
+    {
+     "pos": [
+      5,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output_b"
+    },
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "liquid_purifier_1",
+   "name_ko": [
+    "정제기"
+   ],
+   "name_en": "Purification Unit",
+   "name_zh": "提纯机",
+   "w": 5,
+   "h": 5,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": "liquid_purifier_1",
+   "variant": "liquid",
+   "ports": [
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      4,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "liquid_purifier_1_gas",
+   "name_ko": [
+    "정제기"
+   ],
+   "name_en": "Purification Unit",
+   "name_zh": "提纯机",
+   "w": 5,
+   "h": 5,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": "liquid_purifier_1",
+   "variant": "gas",
+   "ports": [
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      2
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "gas_input"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "gas_output"
+    },
+    {
+     "pos": [
+      4,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "gas_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "xiranite_oven_1",
+   "name_ko": [
+    "천화로"
+   ],
+   "name_en": "Forge of the Sky",
+   "name_zh": "天有洪炉",
+   "w": 5,
+   "h": 5,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      2
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      4,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": true,
+    "date": "2026-12-18"
+   }
+  },
+  {
+   "id": "dismantler_1",
+   "name_ko": [
+    "분해기"
+   ],
+   "name_en": "Separating Unit",
+   "name_zh": "拆解机",
+   "w": 6,
+   "h": 4,
+   "power": 20,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      5,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      5,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      5,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "transmuter_2_gastrans",
+   "name_ko": [
+    "고체-기체 전환기"
+   ],
+   "name_en": "Solid-Gas Transmuting Unit",
+   "name_zh": "固气转化机",
+   "w": 5,
+   "h": 5,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": "transmuter_2",
+   "variant": "gastrans",
+   "ports": [
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "gas_output"
+    },
+    {
+     "pos": [
+      4,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "gas_output"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "consume_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "transmuter_2_solidtrans",
+   "name_ko": [
+    "고체-기체 전환기"
+   ],
+   "name_en": "Solid-Gas Transmuting Unit",
+   "name_zh": "固气转化机",
+   "w": 5,
+   "h": 5,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": "transmuter_2",
+   "variant": "solidtrans",
+   "ports": [
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "gas_input"
+    },
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "gas_input"
+    },
+    {
+     "pos": [
+      3,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "consume_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "gas_reactor_1",
+   "name_ko": [
+    "기체 반응로"
+   ],
+   "name_en": "Gas Reactor Globe",
+   "name_zh": "气体反应炉",
+   "w": 5,
+   "h": 5,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "gas_input"
+    },
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "gas_input"
+    },
+    {
+     "pos": [
+      4,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "gas_output"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "gas_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "transmuter_1_gastrans",
+   "name_ko": [
+    "액체-기체 전환기"
+   ],
+   "name_en": "Fluid-Gas Transmuting Unit",
+   "name_zh": "液气转化机",
+   "w": 5,
+   "h": 5,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": "transmuter_1",
+   "variant": "gastrans",
+   "ports": [
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "liquid_input"
+    },
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "liquid_input"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "gas_output"
+    },
+    {
+     "pos": [
+      4,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "gas_output"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "consume_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "transmuter_1_liquidtrans",
+   "name_ko": [
+    "액체-기체 전환기"
+   ],
+   "name_en": "Fluid-Gas Transmuting Unit",
+   "name_zh": "液气转化机",
+   "w": 5,
+   "h": 5,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": "transmuter_1",
+   "variant": "liquidtrans",
+   "ports": [
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "gas_input"
+    },
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "gas_input"
+    },
+    {
+     "pos": [
+      4,
+      3
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "liquid_output"
+    },
+    {
+     "pos": [
+      4,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "liquid_output"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "consume_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "sp_hub_1",
+   "name_ko": [],
+   "name_en": "Automation-Core",
+   "name_zh": "协议核心",
+   "w": 9,
+   "h": 9,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_w2"
+    },
+    {
+     "pos": [
+      0,
+      4
+     ],
+     "face": "W",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_w5"
+    },
+    {
+     "pos": [
+      0,
+      7
+     ],
+     "face": "W",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_w8"
+    },
+    {
+     "pos": [
+      8,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_e2"
+    },
+    {
+     "pos": [
+      8,
+      4
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_e5"
+    },
+    {
+     "pos": [
+      8,
+      7
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_e8"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n2"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n3"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n4"
+    },
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n5"
+    },
+    {
+     "pos": [
+      5,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n6"
+    },
+    {
+     "pos": [
+      6,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n7"
+    },
+    {
+     "pos": [
+      7,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n8"
+    },
+    {
+     "pos": [
+      1,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s2"
+    },
+    {
+     "pos": [
+      2,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s3"
+    },
+    {
+     "pos": [
+      3,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s4"
+    },
+    {
+     "pos": [
+      4,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s5"
+    },
+    {
+     "pos": [
+      5,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s6"
+    },
+    {
+     "pos": [
+      6,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s7"
+    },
+    {
+     "pos": [
+      7,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s8"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "sp_sub_hub_1",
+   "name_ko": [],
+   "name_en": "Sub-PAC",
+   "name_zh": "次级协议核心",
+   "w": 9,
+   "h": 9,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "hidden",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_w2"
+    },
+    {
+     "pos": [
+      0,
+      4
+     ],
+     "face": "W",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_w5"
+    },
+    {
+     "pos": [
+      0,
+      7
+     ],
+     "face": "W",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_w8"
+    },
+    {
+     "pos": [
+      8,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_e2"
+    },
+    {
+     "pos": [
+      8,
+      4
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_e5"
+    },
+    {
+     "pos": [
+      8,
+      7
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output_e8"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n2"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n3"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n4"
+    },
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n5"
+    },
+    {
+     "pos": [
+      5,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n6"
+    },
+    {
+     "pos": [
+      6,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n7"
+    },
+    {
+     "pos": [
+      7,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_n8"
+    },
+    {
+     "pos": [
+      1,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s2"
+    },
+    {
+     "pos": [
+      2,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s3"
+    },
+    {
+     "pos": [
+      3,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s4"
+    },
+    {
+     "pos": [
+      4,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s5"
+    },
+    {
+     "pos": [
+      5,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s6"
+    },
+    {
+     "pos": [
+      6,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s7"
+    },
+    {
+     "pos": [
+      7,
+      8
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input_s8"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "water_pump_1",
+   "name_ko": [
+    "양수기"
+   ],
+   "name_en": "Fluid Pump",
+   "name_zh": "水泵",
+   "w": 3,
+   "h": 3,
+   "power": 10,
+   "requires_power": true,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      2,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed",
+    "InnerRingNotAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "udpipe_loader_2",
+   "name_ko": [],
+   "name_en": "Conduit Inlet Manifold",
+   "name_zh": "多口暗管入口",
+   "w": 3,
+   "h": 5,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      3
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "udpipe_unloader_2",
+   "name_ko": [],
+   "name_en": "Conduit Outlet Manifold",
+   "name_zh": "多口暗管出口",
+   "w": 3,
+   "h": 5,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      2,
+      3
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    },
+    {
+     "pos": [
+      2,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "liquid_cleaner_1",
+   "name_ko": [
+    "오염수 처리기"
+   ],
+   "name_en": "Waste Treatment Unit",
+   "name_zh": "废料处理机",
+   "w": 3,
+   "h": 3,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "basicProduction",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "water_purifier_node_1",
+   "name_ko": [
+    "정수 노드"
+   ],
+   "name_en": "Purification Node",
+   "name_zh": "净水节点",
+   "w": 27,
+   "h": 3,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      1,
+      2
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input_1"
+    },
+    {
+     "pos": [
+      9,
+      2
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input_2"
+    },
+    {
+     "pos": [
+      17,
+      2
+     ],
+     "face": "S",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input_3"
+    },
+    {
+     "pos": [
+      25,
+      2
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed",
+    "InnerRingNotAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "liquid_storager_1",
+   "name_ko": [],
+   "name_en": "Fluid Tank",
+   "name_zh": "储液罐",
+   "w": 3,
+   "h": 3,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      2,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "gas_storager_1",
+   "name_ko": [],
+   "name_en": "Gas Tank",
+   "name_zh": "储气罐",
+   "w": 3,
+   "h": 3,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "gas_input"
+    },
+    {
+     "pos": [
+      2,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "gas_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "power_diffuser_1",
+   "name_ko": [
+    "전력 기둥"
+   ],
+   "name_en": "Electric Pylon",
+   "name_zh": "供电桩",
+   "w": 2,
+   "h": 2,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [],
+   "ranges": [
+    {
+     "id": "power",
+     "kind": "power",
+     "rects": [
+      {
+       "x": -5,
+       "y": -5,
+       "w": 12,
+       "h": 12
+      }
+     ],
+     "coverage": "intersects"
+    }
+   ],
+   "region_tags": [],
+   "verified": {
+    "in_game": true,
+    "date": "2026-12-18"
+   }
+  },
+  {
+   "id": "vaporizer_1",
+   "name_ko": [
+    "기체 분산기"
+   ],
+   "name_en": "Gas Dispersing Unit",
+   "name_zh": "气体散布机",
+   "w": 3,
+   "h": 3,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "gas_input"
+    }
+   ],
+   "ranges": [
+    {
+     "id": "gas",
+     "kind": "gas",
+     "rects": [
+      {
+       "x": -5,
+       "y": -5,
+       "w": 13,
+       "h": 13
+      }
+     ],
+     "coverage": "contains"
+    }
+   ],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "log_admission",
+   "name_ko": [
+    "아이템 컨트롤 포트"
+   ],
+   "name_en": "Item Admission",
+   "name_zh": "物品准入口",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "beltLogistics",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "pipe_admission",
+   "name_ko": [
+    "파이프 컨트롤 포트"
+   ],
+   "name_en": "Pipe Admission",
+   "name_zh": "管道准入口",
+   "w": 1,
+   "h": 1,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "pipeLogistics",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    },
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "dumper_1",
+   "name_ko": [],
+   "name_en": "Fluid Supply Unit",
+   "name_zh": "给水器",
+   "w": 3,
+   "h": 3,
+   "power": 10,
+   "requires_power": true,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "gas_pump_1",
+   "name_ko": [
+    "기체 수집기"
+   ],
+   "name_en": "Gas Extractor",
+   "name_zh": "气体收集泵",
+   "w": 3,
+   "h": 3,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      2,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "gas_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed",
+    "InnerRingNotAllowed"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "squirter_1",
+   "name_ko": [],
+   "name_en": "Sprinkler",
+   "name_zh": "洒水机",
+   "w": 3,
+   "h": 3,
+   "power": 10,
+   "requires_power": true,
+   "ui_group": "agriculture",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      1
+     ],
+     "face": "W",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "fluid_input"
+    }
+   ],
+   "ranges": [
+    {
+     "id": "irrigation",
+     "kind": "irrigation",
+     "rects": [
+      {
+       "x": 3,
+       "y": -1,
+       "w": 4,
+       "h": 5
+      }
+     ],
+     "coverage": "intersects"
+    }
+   ],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "miner_2",
+   "name_ko": [
+    "전동 채굴기"
+   ],
+   "name_en": "Electric Mining Rig",
+   "name_zh": "电驱矿机",
+   "w": 3,
+   "h": 3,
+   "power": 5,
+   "requires_power": true,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "miner_3",
+   "name_ko": [
+    "전동 채굴기 II"
+   ],
+   "name_en": "Electric Mining Rig Mk II",
+   "name_zh": "二型电驱矿机",
+   "w": 3,
+   "h": 3,
+   "power": 10,
+   "requires_power": true,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "miner_4",
+   "name_ko": [
+    "수력 채굴기"
+   ],
+   "name_en": "Hydro Mining Rig",
+   "name_zh": "水驱矿机",
+   "w": 3,
+   "h": 3,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [],
+   "ranges": [],
+   "region_tags": [],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "magic_balancer_1",
+   "name_ko": [
+    "균형로"
+   ],
+   "name_en": "Forge of Equilibrium",
+   "name_zh": "平衡炉",
+   "w": 5,
+   "h": 5,
+   "power": 50,
+   "requires_power": true,
+   "ui_group": "advancedManufacturing",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      3,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      4,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      0,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      1,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      2,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      3,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    },
+    {
+     "pos": [
+      4,
+      4
+     ],
+     "face": "S",
+     "dir": "output",
+     "lane": "belt",
+     "group": "item_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": true,
+    "date": "2026-12-18"
+   }
+  },
+  {
+   "id": "magic_spawner_1",
+   "name_ko": [
+    "명회로"
+   ],
+   "name_en": "Forge of Luminance",
+   "name_zh": "明晦炉",
+   "w": 5,
+   "h": 5,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "basicProduction",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "consume_input"
+    }
+   ],
+   "ranges": [
+    {
+     "id": "east",
+     "kind": "env",
+     "rects": [
+      {
+       "x": 9,
+       "y": 0,
+       "w": 5,
+       "h": 5
+      }
+     ],
+     "coverage": "intersects",
+     "overlap": "disjoint-or-equal",
+     "allowed_segments": [
+      "belt",
+      "pipe"
+     ]
+    }
+   ],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": true,
+    "date": "2026-12-18"
+   }
+  },
+  {
+   "id": "magic_spawner_2",
+   "name_ko": [
+    "분화 명회로"
+   ],
+   "name_en": "Bipolar Forge of Luminance",
+   "name_zh": "分影明晦炉",
+   "w": 5,
+   "h": 5,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "basicProduction",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "pipe",
+     "group": "consume_input"
+    }
+   ],
+   "ranges": [
+    {
+     "id": "east",
+     "kind": "env",
+     "rects": [
+      {
+       "x": 9,
+       "y": 0,
+       "w": 5,
+       "h": 5
+      }
+     ],
+     "coverage": "intersects",
+     "overlap": "disjoint-or-equal",
+     "allowed_segments": [
+      "belt",
+      "pipe"
+     ]
+    },
+    {
+     "id": "south",
+     "kind": "env",
+     "rects": [
+      {
+       "x": 0,
+       "y": 9,
+       "w": 5,
+       "h": 5
+      }
+     ],
+     "coverage": "intersects",
+     "overlap": "disjoint-or-equal",
+     "allowed_segments": [
+      "belt",
+      "pipe"
+     ]
+    }
+   ],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": true,
+    "date": "2026-12-18"
+   }
+  },
+  {
+   "id": "wonder_supply_port_1",
+   "name_ko": [],
+   "name_en": "Rebuilding Supply Port",
+   "name_zh": "重建供应端口",
+   "w": 3,
+   "h": 3,
+   "power": 0,
+   "requires_power": false,
+   "ui_group": "warehouse",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      0,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      1,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    },
+    {
+     "pos": [
+      2,
+      0
+     ],
+     "face": "N",
+     "dir": "input",
+     "lane": "belt",
+     "group": "item_input"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵"
+   ],
+   "verified": {
+    "in_game": false,
+    "date": null
+   }
+  },
+  {
+   "id": "water_pump_acid_2",
+   "name_ko": [
+    "내산성 양수기 II"
+   ],
+   "name_en": null,
+   "name_zh": null,
+   "w": 3,
+   "h": 3,
+   "power": 20.0,
+   "requires_power": true,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      2,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed",
+    "InnerRingNotAllowed"
+   ],
+   "verified": {
+    "in_game": true,
+    "date": "2026-12-18"
+   },
+   "derived_from": "water_pump_1",
+   "note": "크기·포트는 양수기와 같음(재희 님 게임 확인 2026-12-18), 전력은 원본 md"
+  }
+ ]
+}
