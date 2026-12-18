@@ -68,8 +68,10 @@ NODE_IN_ITEM, NODE_OUT_ITEM, NODE_RATIO = "오염수", "양정 폐액", 30.0
 # 재희 님 구성(다중 암관 입구 1 = 포트 2, 암관 입구 1 = 포트 1, 암관 출구 1 = 포트 1)과 같음. 확인 2026-12-18
 NODE_MAX_IN_PORTS, NODE_MAX_OUT_PORTS, NODE_MAX_IN_PPM = 3, 1, 360.0
 NODE_BASE = "wuling_protocol_core"   # 정수 노드는 무릉성에서만 잇는다(재희 님 2026-12-18)
-# 거점 테두리에 놓을 수 있는 설비(재희 님 2026-12-18: 양수기와 암관). 정수 노드에 잇는 암관은 부지 안
-RING_MACHINES = {"water_pump_1", "water_pump_acid_2"} | CONDUIT_IN | CONDUIT_OUT
+# 거점 테두리에 놓을 수 있는 설비: machines.json region_tags 의 OuterRingAllowed(IP 표시).
+# 재희 님 확인 2026-12-18: 양수기·암관·기체 수집기·오염수 처리기·저장 탱크·분류기·합류기·파이프 컨트롤 포트.
+# 정수 노드에 잇는 암관은 부지 안
+RING_TAG = "OuterRingAllowed"
 
 
 # ---------------------------------------------------------------------------
@@ -288,15 +290,15 @@ class Validator:
         occ: dict = {}
         lb = self.line_bounds
         for p in self.placed.values():
-            in_ring_ok = (ring and p.m["id"] in RING_MACHINES and p.spec.get("link") != NODE_LINK)
+            in_ring_ok = (ring and RING_TAG in (p.m.get("region_tags") or []) and p.spec.get("link") != NODE_LINK)
             for c in p.cells:
                 if in_ring_ok and lb[0] <= c[0] < lb[2] and lb[1] <= c[1] < lb[3]:
                     continue
                 if W is not None and not (0 <= c[0] < W and 0 <= c[1] < H):
                     self.err("영역 밖", f"{self._name(p)} 칸 {c}가 영역({W}×{H}) 밖입니다", p.uid, [c],
                              "설비를 영역 안으로 옮기거나 area 를 넓히세요"
-                             + (f"(경계 밖 테두리 {ring}칸에는 벨트·파이프와 양수기·암관만 놓을 수 있고, "
-                                f"정수 노드에 잇는 암관은 부지 안)" if ring else ""))
+                             + (f"(경계 밖 테두리 {ring}칸에는 벨트·파이프와 테두리용 설비(양수기·기체 수집기·암관·오염수 처리기·"
+                                f"저장 탱크·분류기·합류기·파이프 컨트롤 포트)만 놓을 수 있고, 정수 노드에 잇는 암관은 부지 안)" if ring else ""))
                     break
             for c in p.cells & blocked:
                 what = "창고 입출력 라인 칸" if c in self.warehouse else "막힌 칸"

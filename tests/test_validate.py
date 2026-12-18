@@ -214,6 +214,15 @@ class TestPurifierNode(unittest.TestCase):
         L["pipes"][0]["path"] = [[8, -4], [9, -4]]
         self.assertIn("영역 밖", codes(run(L)))
 
+    def test_ring_machines(self):
+        base = {"region": "무릉", "base": "무릉성", "belts": [], "pipes": [], "poles": []}
+        for mid in ("gas_pump_1", "liquid_cleaner_1", "liquid_storager_1", "gas_storager_1",
+                    "log_splitter", "pipe_converger", "pipe_admission", "water_pump_1"):
+            L = dict(base, machines=[{"uid": "A", "id": mid, "x": 2, "y": -6}])
+            self.assertNotIn("영역 밖", codes(run(L)), mid)
+        L = dict(base, machines=[{"uid": "A", "id": "furnance_1", "x": 2, "y": -6}])
+        self.assertIn("영역 밖", codes(run(L)))
+
     def test_in_base_conduit_pair(self):
         L = {"region": "무릉", "base": "무릉성",
              "machines": [{"uid": "I", "id": "udpipe_loader_1", "x": 10, "y": -5, "link": "청정수1"},   # 테두리 OK
