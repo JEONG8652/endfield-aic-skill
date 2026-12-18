@@ -65,7 +65,11 @@ CONDUIT_OUT = {"udpipe_unloader_1", "udpipe_unloader_2"}
 NODE_LINK = "정수 노드"
 NODE_IN_ITEM, NODE_OUT_ITEM, NODE_RATIO = "오염수", "양정 폐액", 30.0
 # 아래 상한은 노드의 포트 수(입력 3, 출력 1, 파이프 120)에서 옮긴 제안값(재희 님 확인 전)
+# 재희 님 구성(다중 암관 입구 1 = 포트 2, 암관 입구 1 = 포트 1, 암관 출구 1 = 포트 1)과 같음. 확인 2026-12-18
 NODE_MAX_IN_PORTS, NODE_MAX_OUT_PORTS, NODE_MAX_IN_PPM = 3, 1, 360.0
+NODE_BASE = "wuling_protocol_core"   # 정수 노드는 무릉성에서만 잇는다(재희 님 2026-12-18)
+# 거점 테두리에 놓을 수 있는 설비(재희 님 2026-12-18: 양수기와 암관). 정수 노드에 잇는 암관은 부지 안
+RING_MACHINES = {"water_pump_1", "water_pump_acid_2"} | CONDUIT_IN | CONDUIT_OUT
 
 
 # ---------------------------------------------------------------------------
@@ -282,12 +286,17 @@ class Validator:
         self.ring = ring
         self.blocked = blocked
         occ: dict = {}
+        lb = self.line_bounds
         for p in self.placed.values():
+            in_ring_ok = (ring and p.m["id"] in RING_MACHINES and p.spec.get("link") != NODE_LINK)
             for c in p.cells:
+                if in_ring_ok and lb[0] <= c[0] < lb[2] and lb[1] <= c[1] < lb[3]:
+                    continue
                 if W is not None and not (0 <= c[0] < W and 0 <= c[1] < H):
                     self.err("영역 밖", f"{self._name(p)} 칸 {c}가 영역({W}×{H}) 밖입니다", p.uid, [c],
                              "설비를 영역 안으로 옮기거나 area 를 넓히세요"
-                             + (f"(경계 밖 테두리 {ring}칸에는 벨트·파이프만 놓을 수 있음)" if ring else ""))
+                             + (f"(경계 밖 테두리 {ring}칸에는 벨트·파이프와 양수기·암관만 놓을 수 있고, "
+                                f"정수 노드에 잇는 암관은 부지 안)" if ring else ""))
                     break
             for c in p.cells & blocked:
                 what = "창고 입출력 라인 칸" if c in self.warehouse else "막힌 칸"
@@ -423,15 +432,28 @@ class Validator:
                 self.err("정수 노드 배치", f"{self._name(p)}: 정수 노드는 무릉성 바깥에 고정된 시설이라 부지에 놓지 않습니다", p.uid, [],
                          "노드를 지우고, 암관 입구(udpipe_loader_1/2)에 오염수를, 암관 출구(udpipe_unloader_1/2)에서 양정 폐액을 "
                          "잇고 둘 다 \"link\": \"정수 노드\"를 적으세요")
-            elif p.m["id"] in CONDUIT_IN | CONDUIT_OUT and p.spec.get("link") not in (None, NODE_LINK):
-                self.err("암관 연결", f"{self._name(p)}: 알 수 없는 link '{p.spec.get('link')}'(지원: '{NODE_LINK}')", p.uid)
+        # 거점 안 암관 짝: 같은 link 값의 입구 → 출구(정수 노드 외). 유체 1종, 처리량 = min(입구 포트, 출구 포트) × 120
+        self.channels: dict = {}
+        for p in self.placed.values():
+            if p.m["id"] in CONDUIT_IN | CONDUIT_OUT:
+                key = p.spec.get("link")
+                if key is None:
+                    self.err("암관 짝 없음", f"{self._name(p)}에 link 가 없습니다", p.uid, [],
+                             "같은 거점의 암관 입구와 출구에 같은 \"link\" 값(예: \"청정수1\")을 적으세요. 정수 노드면 \"정수 노드\"")
+                elif key != NODE_LINK:
+                    ch = self.channels.setdefault(key, {"in": [], "out": []})
+                    ch["in" if p.m["id"] in CONDUIT_IN else "out"].append(p)
+        for key, ch in self.channels.items():
+            if not ch["in"] or not ch["out"]:
+                self.err("암관 짝 없음", f"암관 link '{key}'에 {'입구' if not ch['in'] else '출구'}가 없습니다",
+                         (ch["in"] or ch["out"])[0].uid)
         if not (self.node_in or self.node_out):
             return
         if self.region and self.region != "무릉":
             self.err("정수 노드 지역", f"정수 노드는 무릉 시설인데 region 이 '{self.region}'입니다")
         base = getattr(self, "base", None)
-        if base and base["id"] != "wuling_protocol_core":
-            self.warn("정수 노드 거점", f"정수 노드에 가장 가까운 거점은 무릉성입니다. {base['id']}에서 암관으로 이을 수 있는지는 확인되지 않았습니다")
+        if base and base["id"] != NODE_BASE:
+            self.err("정수 노드 거점", f"정수 노드는 무릉성({NODE_BASE})에서만 잇습니다. 지금 거점: {base['id']}")
         n_in = sum(len(p.ports) for p in self.node_in)
         n_out = sum(len(p.ports) for p in self.node_out)
         if n_in > NODE_MAX_IN_PORTS:
@@ -580,9 +602,14 @@ class Validator:
                     self.err("품목 불일치", f"{ln['id']}({ln['item']}): 정수 노드 암관 출구는 {NODE_OUT_ITEM}만 냅니다", ln["id"])
         if getattr(self, "node_in", None) and not any(by_src.get(p.uid) for p in self.node_out):
             self.err("미연결 출력", f"정수 노드의 {NODE_OUT_ITEM}: 받는 암관 출구(link 정수 노드)와 줄이 없습니다. 출력이 막히면 노드가 멈춥니다")
-        for p in self.placed.values():
-            if p.m["id"] in CONDUIT_IN | CONDUIT_OUT and p.spec.get("link") is None and (by_src.get(p.uid) or by_dst.get(p.uid)):
-                self.warn("암관 미모델", f"{self._name(p)}: link 없는 암관(거점 안 입구↔출구 짝)은 아직 흐름 계산에 넣지 않습니다", p.uid)
+        for key, ch in getattr(self, "channels", {}).items():
+            items = {ln["item"] for p in ch["in"] for ln in by_dst.get(p.uid, [])}
+            if len(items) > 1:
+                self.err("암관 품목", f"암관 link '{key}'에 여러 유체가 들어갑니다({', '.join(sorted(items))}). 암관 한 쌍은 1종만", key)
+            for p in ch["out"]:
+                for ln in by_src.get(p.uid, []):
+                    if items and ln["item"] not in items:
+                        self.err("품목 불일치", f"{ln['id']}({ln['item']}): 암관 link '{key}'로 오는 것은 {', '.join(sorted(items))}입니다", ln["id"])
         # 레시피 품목 ↔ 연결 품목
         for p in self.placed.values():
             net = self._net(p)
@@ -719,6 +746,12 @@ class Validator:
                     if into < -v - 1e-6:
                         short.append(f"{it} {fmt(into)}/{fmt(-v)}")
                 self.warn("입력 부족", f"{self._name(p)} 가동률 {util[p.uid] * 100:.0f}%(입력 부족: {', '.join(short)} PPM)", p.uid)
+        for key, ch in getattr(self, "channels", {}).items():
+            inflow = sum(flow[x["id"]] for q in ch["in"] for x in self.by_dst.get(q.uid, []))
+            cap = min(sum(len(q.ports) for q in ch["in"]), sum(len(q.ports) for q in ch["out"])) * PIPE_PPM
+            if inflow > cap + 1e-6:
+                self.err("암관 처리량", f"암관 link '{key}'에 {fmt(inflow)} PPM이 들어가지만 처리량은 {fmt(cap)} PPM"
+                         f"(입구·출구 포트 수 중 작은 쪽 × 120)", key, [], "포트가 2개인 다중 암관을 쓰거나 암관 쌍을 하나 더 두세요")
         if getattr(self, "node_in", None) or getattr(self, "node_out", None):
             nin = self._node_in_flow(flow)
             if nin > NODE_MAX_IN_PPM + 1e-6:
@@ -747,6 +780,12 @@ class Validator:
             return min(inflow, float(rate)) if rate else inflow
         if mid == PURIFIER_NODE:
             return sum(flow[x["id"]] for x in ins if x["item"] == "오염수") / 30.0
+        if mid in CONDUIT_OUT and p.spec.get("link") in getattr(self, "channels", {}):
+            ch = self.channels[p.spec["link"]]
+            inflow = sum(flow[x["id"]] for q in ch["in"] for x in self.by_dst.get(q.uid, []))
+            cap = min(sum(len(q.ports) for q in ch["in"]), sum(len(q.ports) for q in ch["out"])) * PIPE_PPM
+            outs = [x for q in ch["out"] for x in self.by_src.get(q.uid, [])]
+            return min(inflow, cap) / max(1, len(outs))
         if mid in CONDUIT_OUT and p.spec.get("link") == NODE_LINK:
             outs = [x for q in self.node_out for x in self.by_src.get(q.uid, []) if x["item"] == NODE_OUT_ITEM]
             return min(self._node_in_flow(flow), NODE_MAX_IN_PPM) / NODE_RATIO / max(1, len(outs))
