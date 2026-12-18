@@ -142,6 +142,7 @@ def main(argv=None):
         m = FAC_KO.get(m, m)
         ins = [(iname(i["itemId"]), i["amount"]) for i in r["inputs"]]
         outs = [(iname(o["itemId"]), o["amount"]) for o in r["outputs"]]
+        ec_items_ko.update(norm(n) for n, _ in ins + outs)  # id 로 만든 채운 병·캔 이름도 아는 이름으로
         theirs.setdefault(key(m, ins, outs), []).append(r)
 
     same, time_diff, env_diff = [], [], []
