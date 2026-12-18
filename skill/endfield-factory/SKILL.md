@@ -13,7 +13,9 @@ description: 명일방주 엔드필드(Arknights Endfield) 공장(AIC) 계획 �
 - 데이터와 다른 정보를 사용자가 주면, 임의로 고치지 않는다. 차이를 정리해 보고하고 확인을 받는다.
 
 ## 실행
-스킬 폴더의 `scripts/`에서 실행한다(표준 라이브러리만 사용, scipy가 있으면 자동으로 씀).
+두 가지 설치 방식이 있다. 도구와 인자는 같다.
+- **Claude Code 플러그인**(`endfield-factory`): MCP 서버 `endfield`의 도구 `rates`, `validate`, `ports`, `route`, `poles`, `draft`, `guide`, `render`를 부른다. 인자 이름은 아래 명령의 옵션과 같다(`--from` → `from`, `--add` → `add: true`, `-t` 여러 번 → `target: [..]`, `-o` → `out`, rates 결과 저장은 `save_json`). 경로는 절대 경로로 준다.
+- **claude.ai 스킬 zip**: 스킬 폴더의 `scripts/`에서 아래 명령을 실행한다(표준 라이브러리만 사용, scipy가 있으면 자동으로 씀).
 
 ```
 cd <스킬 폴더>/scripts
@@ -65,4 +67,4 @@ python -m endfield_factory.cli guide    layout.json -o 안내서.html   # 게임
 ## 참고
 - `reference/rules.md`: 코드로 옮긴 게임 규칙 요약(환경, 명회로 중첩, 컨트롤 포트, 정수 노드, 슬롯, 투입 대기)
 - `reference/layout.md`: layout.json 형식과 좌표·회전 규칙
-- `examples/`: 4번 협곡 데모(통과 / 실패), 무릉 파이프·브릿지 데모, `layout/`(초안 예시와 건설 안내서)
+- `examples/`(플러그인은 저장소 최상위 `examples/`): 4번 협곡 데모(통과 / 실패), 무릉 파이프·브릿지 데모, `layout/`(초안 예시와 건설 안내서)
