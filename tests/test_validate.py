@@ -102,7 +102,7 @@ class TestRules(unittest.TestCase):
         cs = codes(run(L))
         self.assertNotIn("브릿지 종류", cs)
         self.assertNotIn("교차", cs)
-        # 반대(벨트가 파이프 브릿지 칸을 지남)는 미확인 → 오류 유지
+        # 반대(벨트가 파이프 브릿지 칸을 지남)는 안 됨(재희 님 확인 2026-12-18)
         L["machines"] = [{"uid": "B", "id": "pipe_connector", "x": 5, "y": 5}]
         L["belts"] = [L["belts"][0]]
         L["pipes"] = [{"id": "p", "item": "청정수", "from": "external", "to": "external", "rate": 1,

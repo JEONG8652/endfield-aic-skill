@@ -465,7 +465,7 @@ class Router:
 
     def other_bridge(self, c, lane):
         """칸 c 가 지나갈 수 없는 다른 종류의 브릿지 칸인가. 파이프는 벨트 칸 어디든 지날 수 있고(브릿지 포함),
-        벨트가 파이프 브릿지 칸을 지나는 것은 확인되지 않아 막는다."""
+        벨트는 파이프 브릿지 칸을 지날 수 없다(재희 님 확인 2026-12-18)."""
         return lane == "belt" and len(self.others(c, lane)) >= 2
 
     def free_for(self, c, plan):
@@ -481,7 +481,7 @@ class Router:
         users = self.users(c, plan.lane)
         if len(users) != 1:
             return False
-        if plan.lane == "pipe" and self.others(c, plan.lane):   # 파이프 브릿지 칸에 벨트가 지나는 것은 미확인 → 막음
+        if plan.lane == "pipe" and self.others(c, plan.lane):   # 벨트는 파이프 브릿지 칸을 지날 수 없다
             return False
         other, k = users[0]
         if k == 0 or k == len(other.path) - 1:
