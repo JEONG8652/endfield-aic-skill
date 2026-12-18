@@ -229,6 +229,12 @@ class TestPurifierNode(unittest.TestCase):
         self.assertEqual(res["report"]["power"]["ring_unchecked"], ["A"])
         L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": 30}])
         self.assertIn("전력 미연결", codes(run(L)))
+        # 부지 경계에 걸친 설비: 경고 + 감점, 전력은 엄격히 검사
+        L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": -1}])
+        res = run(L)
+        self.assertIn("부지 경계 걸침", {w["code"] for w in res["warnings"]})
+        self.assertIn("전력 미연결", codes(res))
+        self.assertEqual(res["report"]["score"]["parts"]["straddle"], 1)
 
     def test_in_base_conduit_pair(self):
         L = {"region": "무릉", "base": "무릉성",

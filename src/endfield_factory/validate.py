@@ -290,8 +290,16 @@ class Validator:
         self.blocked = blocked
         occ: dict = {}
         lb = self.line_bounds
+        self.straddle = []
         for p in self.placed.values():
             in_ring_ok = (ring and RING_TAG in (p.m.get("region_tags") or []) and p.spec.get("link") != NODE_LINK)
+            if in_ring_ok and W is not None:
+                inside = sum(1 for c in p.cells if 0 <= c[0] < W and 0 <= c[1] < H)
+                if 0 < inside < len(p.cells):
+                    # 부지와 테두리에 걸친 배치는 웬만하면 피한다(재희 님 2026-12-18). 금지는 아니고 경고 + 점수 감점
+                    self.straddle.append(p.uid)
+                    self.warn("부지 경계 걸침", f"{self._name(p)}가 부지 안과 테두리에 걸쳐 있습니다({self._rect(p)})", p.uid,
+                              sorted(p.cells), "웬만하면 부지 안이나 테두리 한쪽에 다 들어가게 옮기세요")
             for c in p.cells:
                 if in_ring_ok and lb[0] <= c[0] < lb[2] and lb[1] <= c[1] < lb[3]:
                     continue
@@ -905,11 +913,11 @@ class Validator:
 
     # -- 4. 전력 -------------------------------------------------------------
     def _in_ring(self, p) -> bool:
-        """거점 테두리(부지 밖)에 걸친 설비인가."""
+        """설비 전체가 거점 테두리(부지 밖)에 있는가. 부지에 걸친 설비는 부지 안 설비로 보고 엄격히 검사한다."""
         W, H = getattr(self, "area_wh", (None, None))
         if not getattr(self, "base", None) or W is None:
             return False
-        return any(not (0 <= c[0] < W and 0 <= c[1] < H) for c in p.cells)
+        return all(not (0 <= c[0] < W and 0 <= c[1] < H) for c in p.cells)
 
     def _power(self):
         covered = set()
@@ -980,11 +988,12 @@ class Validator:
 
     # -- 점수 ----------------------------------------------------------------
     SCORE_WEIGHTS = {"area": 1.0, "belt_cells": 1.0, "pipe_cells": 1.0, "bridges": 6.0, "poles": 4.0,
-                     "target_shortfall_ppm": 100.0}
+                     "straddle": 50.0, "target_shortfall_ppm": 100.0}
 
     def _score(self):
         """배치안 비교용 점수. 오류 0 이 먼저이고, 그다음 cost 가 낮을수록 좋다.
         cost = 사용 면적(모든 설비·줄·기둥을 감싸는 사각형) + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥
+               + 50×부지 경계에 걸친 설비
                + 100×목표 미달 PPM(layout 에 "targets" 가 있을 때)."""
         cells = set()
         for p in self.placed.values():
@@ -1016,7 +1025,7 @@ class Validator:
         machines = sum(1 for p in self.placed.values() if p.m["id"] not in BRIDGES and p.m["id"] != POLE)
         pw = self.report.get("power") or {}
         parts = {"area": bbox["w"] * bbox["h"], "belt_cells": belt, "pipe_cells": pipe, "bridges": bridges,
-                 "poles": poles, "target_shortfall_ppm": sum(shortfall.values())}
+                 "poles": poles, "straddle": len(getattr(self, "straddle", [])), "target_shortfall_ppm": sum(shortfall.values())}
         cost = sum(self.SCORE_WEIGHTS[k] * v for k, v in parts.items())
         utils = [u for uid, u in getattr(self, "util", {}).items()
                  if self.placed.get(uid) and self.placed[uid].recipes]

@@ -107,7 +107,7 @@ PYTHONPATH=src python3 -m endfield_factory.cli --help
 | `guide` | 단계별 건설 안내서 HTML |
 | `render` | SVG 그림과 좌표표·검증 결과(Markdown) |
 
-- **점수:** `cost` = 사용 면적 + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥 + 100×목표 미달 PPM.
+- **점수:** `cost` = 사용 면적 + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥 + 50×부지 경계에 걸친 설비 + 100×목표 미달 PPM.
 - **형식과 규칙:** `layout.json` 형식은 `skill/endfield-factory/reference/layout.md`에, 코드로 옮긴 게임 규칙은 `skill/endfield-factory/reference/rules.md`에 있습니다.
 - **명령줄:** 같은 도구를 `efcli <도구>`로도 쓸 수 있습니다. 예: `python3 -m endfield_factory.cli validate layout.json`.
 
