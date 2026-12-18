@@ -41,6 +41,8 @@ efcli 명령과 1:1이고, 같은 함수를 같은 인자로 실행해 화면 �
 - 임시 설정 폴더에 마켓플레이스 추가 → 설치 → `claude plugin details`로 스킬 1개, MCP 서버 1개 확인. 설치된 캐시 사본에서 서버를 띄워 `initialize`와 `rates` 호출 확인.
 - `tests/test_mcp_server.py`: 프로토콜(initialize·tools/list·알림·파싱 오류), 도구(검증 통과/실패, 인자 오류, rates 저장, ports→route→poles→validate→guide를 도구로만 수행), 플러그인과 같은 방식의 하위 프로세스 왕복.
 
+## 실행 명령
+`python3`로 둡니다. 재희 님 Windows PC에서 `python`과 `python3`가 모두 되고 `py`는 안 된다는 것을 확인했습니다(2026-12-18). macOS·Linux에서도 `python3`가 기본입니다. 다른 PC에서 `python3`가 없으면 `plugin.json`의 `command`를 `python`으로 바꾸면 됩니다.
+
 ## 남은 결정
-- `python3` 명령: Windows의 python.org 설치본에는 `python3.exe`가 없을 수 있습니다. 그 경우 `plugin.json`의 `command`를 `py` 또는 `python`으로 바꿔야 합니다.
 - 라이선스: 저장소에 LICENSE가 없습니다. 공개할 때 정하면 `plugin.json`의 `license`도 함께 넣습니다.
