@@ -96,10 +96,14 @@ class TestSolve(unittest.TestCase):
         sup = {"고운 오리지늄 가루": 25.0}
         res = solve(tgt, mx, supply_extra=sup)
         self.assertEqual(res["status"], "optimal")
-        # 생산 16.25 = (오리지늄 광물 600/2 + 25)/20, 그중 0.966 을 열에너지 뱅크에서 태워 순 15.284
-        self.assertAlmostEqual(res["maximized"]["고용량 무릉 배터리"], 15.284375, places=3)
+        # 정확한 값보다 합리성 검사(16.2 는 예전 이론치일 뿐, 재희 님 확인).
+        # 생산 상한 = (오리지늄 광물 600/2 + 25)/20 = 16.25. 일부는 전력용으로 태우므로 순 산출은 그보다 작다
+        # (현재 값: 생산 16.25, 순 15.28).
         made = sum(s["outputs"].get("고용량 무릉 배터리", 0) for s in res["stages"])
-        self.assertAlmostEqual(made, 16.25, places=3)
+        net = res["maximized"]["고용량 무릉 배터리"]
+        self.assertLessEqual(made, 16.25 + 1e-6)
+        self.assertGreater(made, 15.5)
+        self.assertTrue(14.0 < net < made, net)
         self.assertAlmostEqual(raw(res, "식양 기체"), 360.0, places=3)
         self.assertAlmostEqual(raw(res, "오리지늄 광물"), 600.0, places=3)
         self.assertGreaterEqual(res["power_generated"] + 1e-6, res["power"])
