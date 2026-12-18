@@ -3,7 +3,7 @@
  "source": {
   "name": "IndustrialPlanner",
   "license": "MIT (비공개 저장소 개인용)",
-  "commit": null
+  "commit": "46b04917"
  },
  "coords": "회전 0, 왼쪽 위 (0,0), x 오른쪽 +, y 아래 +. 회전은 시계 방향 90° 단위",
  "machines": [
@@ -264,8 +264,8 @@
     "武陵"
    ],
    "verified": {
-    "in_game": false,
-    "date": null
+    "in_game": true,
+    "date": "2026-12-18"
    }
   },
   {
@@ -1556,8 +1556,8 @@
    "ranges": [],
    "region_tags": [],
    "verified": {
-    "in_game": false,
-    "date": null
+    "in_game": true,
+    "date": "2026-12-18"
    }
   },
   {
@@ -1661,8 +1661,8 @@
     "武陵"
    ],
    "verified": {
-    "in_game": false,
-    "date": null
+    "in_game": true,
+    "date": "2026-12-18"
    }
   },
   {
@@ -3227,8 +3227,8 @@
     "武陵"
    ],
    "verified": {
-    "in_game": false,
-    "date": null
+    "in_game": true,
+    "date": "2026-12-18"
    }
   },
   {
@@ -4541,8 +4541,8 @@
    ],
    "region_tags": [],
    "verified": {
-    "in_game": false,
-    "date": null
+    "in_game": true,
+    "date": "2026-12-18"
    }
   },
   {
@@ -4970,8 +4970,8 @@
     "武陵"
    ],
    "verified": {
-    "in_game": false,
-    "date": null
+    "in_game": true,
+    "date": "2026-12-18"
    }
   },
   {
@@ -5024,8 +5024,8 @@
     "武陵"
    ],
    "verified": {
-    "in_game": false,
-    "date": null
+    "in_game": true,
+    "date": "2026-12-18"
    }
   },
   {
@@ -5096,8 +5096,8 @@
     "武陵"
    ],
    "verified": {
-    "in_game": false,
-    "date": null
+    "in_game": true,
+    "date": "2026-12-18"
    }
   },
   {
@@ -5152,6 +5152,45 @@
     "in_game": false,
     "date": null
    }
+  },
+  {
+   "id": "water_pump_acid_2",
+   "name_ko": [
+    "내산성 양수기 II"
+   ],
+   "name_en": null,
+   "name_zh": null,
+   "w": 3,
+   "h": 3,
+   "power": 20.0,
+   "requires_power": true,
+   "ui_group": "resourcePower",
+   "variant_of": null,
+   "variant": null,
+   "ports": [
+    {
+     "pos": [
+      2,
+      1
+     ],
+     "face": "E",
+     "dir": "output",
+     "lane": "pipe",
+     "group": "fluid_output"
+    }
+   ],
+   "ranges": [],
+   "region_tags": [
+    "武陵",
+    "OuterRingAllowed",
+    "InnerRingNotAllowed"
+   ],
+   "verified": {
+    "in_game": true,
+    "date": "2026-12-18"
+   },
+   "derived_from": "water_pump_1",
+   "note": "크기·포트는 양수기와 같음(재희 님 게임 확인 2026-12-18), 전력은 원본 md"
   }
  ]
 }

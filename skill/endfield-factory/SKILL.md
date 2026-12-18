@@ -8,7 +8,7 @@ description: 명일방주 엔드필드(Arknights Endfield) 공장(AIC) 계획 �
 ## 원칙
 - **숫자와 좌표는 스크립트가 낸다.** 비율, 대수, 전력, PPM, 좌표를 직접 계산해서 답하지 않는다. 반드시 아래 명령의 출력을 인용한다.
 - **배치는 `validate`를 통과해야만 결과로 낸다.** 실패하면 오류 목록을 읽고 layout.json을 고친 뒤 다시 검증한다. 통과하지 못한 배치를 정답처럼 보여 주지 않는다.
-- 레시피·채취 상한의 원본은 `data/recipes.json`과 `data/regions.json`이다(재희 님의 레시피 문서 1.7에서 변환). 설비 크기·포트는 `data/machines.json`이다(IndustrialPlanner 초안, 게임 확인 전에는 `verified.in_game: false`).
+- 레시피·채취 상한의 원본은 `data/recipes.json`과 `data/regions.json`이다(재희 님의 레시피 문서 1.7에서 변환). 설비 크기·포트는 `data/machines.json`이다(IndustrialPlanner에서 가져옴). 재희 님이 게임에서 확인한 설비는 `verified.in_game: true`로 표시돼 있다. 나머지는 IP 값을 그대로 쓴다.
 - 데이터와 다른 정보를 사용자가 주면, 임의로 고치지 않는다. 차이를 정리해 보고하고 확인을 받는다.
 
 ## 실행

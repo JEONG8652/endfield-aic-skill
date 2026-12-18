@@ -14,10 +14,18 @@ MACHINES = V.load_machines()
 
 class TestMachines(unittest.TestCase):
     def test_every_recipe_machine_has_size(self):
-        # 원본 md 의 레시피 설비 중 IP 대응이 없는 것은 아래뿐이어야 한다(보고서 참고)
+        # 원본 md 의 레시피 설비 중 크기·포트가 없는 것은 휴대용 채굴기뿐(수동 이송이라 배치 대상 아님)
         known = {k for m in MACHINES.values() for k in m["name_ko"]}
         missing = {r["machine"] for r in RECIPES if r["kind"] in ("craft", "extract") and r["machine"] not in known}
-        self.assertEqual(missing, {"내산성 양수기 II", "휴대용 오리지늄 채굴기"})
+        self.assertEqual(missing, {"휴대용 오리지늄 채굴기"})
+
+    def test_verified_and_derived(self):
+        for mid in ("furnance_1", "mix_pool_1", "xiranite_oven_1", "magic_spawner_1", "magic_spawner_2",
+                    "magic_balancer_1", "power_diffuser_1"):
+            self.assertTrue(MACHINES[mid]["verified"]["in_game"], mid)
+        acid, pump = MACHINES["water_pump_acid_2"], MACHINES["water_pump_1"]
+        self.assertEqual((acid["w"], acid["h"], acid["ports"]), (pump["w"], pump["h"], pump["ports"]))
+        self.assertEqual(acid["power"], 20.0)
 
     def test_ports_well_formed(self):
         for m in MACHINES.values():

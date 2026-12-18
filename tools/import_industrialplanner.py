@@ -74,6 +74,16 @@ KO = {
     "pipe_connector": ["파이프 물류 브릿지"], "pipe_admission": ["파이프 컨트롤 포트"],
     "belt_straight_1x1": ["컨베이어 벨트"], "pipe_straight_1x1": ["파이프"],
 }
+# 재희 님이 게임에서 확인한 설비(명세 §6). 확인 날짜.
+VERIFIED = {mid: "2026-12-18" for mid in (
+    "furnance_1", "furnance_1_liquid", "mix_pool_1", "xiranite_oven_1", "magic_spawner_1", "magic_spawner_2",
+    "magic_balancer_1", "power_diffuser_1")}
+# IP에 없는 설비: 재희 님 확인으로 다른 설비의 크기·포트를 빌려 만든다. 전력은 원본 md 값.
+DERIVED = [
+    {"id": "water_pump_acid_2", "from": "water_pump_1", "name_ko": ["내산성 양수기 II"],
+     "note": "크기·포트는 양수기와 같음(재희 님 게임 확인 2026-12-18), 전력은 원본 md"},
+]
+
 # 배치에 쓰지 않는 IP 항목(치트, 농지, 울타리, 시험용, 범위 표시용 가상 설비 등)
 SKIP_PREFIX = ("cheat_", "soil_", "wuling_fence_", "magic_spawner_range_", "regional_test", "int_system_")
 SKIP_UIGROUP = {"cheat"}
@@ -82,7 +92,7 @@ FACE = {"NORTH": "N", "EAST": "E", "SOUTH": "S", "WEST": "W"}
 # IP portGroups.kind: 1 = 아이템(벨트), 6 = 유체(파이프)
 LANE = {1: "belt", 6: "pipe"}
 # §6 게임 확인 요청 대상(명세)
-CONFIRM = ["정련로", "반응기", "천화로", "명회로", "분화 명회로", "균형로", "전력 기둥"]
+CONFIRM = ["정련로", "정련로(액체)", "반응기", "천화로", "명회로", "분화 명회로", "균형로", "전력 기둥", "내산성 양수기 II"]
 
 
 def dump(ip_repo: Path) -> dict:
@@ -149,9 +159,22 @@ def convert(raw: dict) -> list[dict]:
             "ports": ports,
             "ranges": ranges,
             "region_tags": [t for t in tags if t in ("武陵", "OuterRingAllowed", "InnerRingNotAllowed")],
-            "verified": {"in_game": False, "date": None},
+            "verified": {"in_game": eid in VERIFIED, "date": VERIFIED.get(eid)},
         })
     return out
+
+
+def add_derived(machines: list[dict]) -> None:
+    by_id = {m["id"]: m for m in machines}
+    pw = md_power()
+    for d in DERIVED:
+        base = json.loads(json.dumps(by_id[d["from"]]))
+        base.update(id=d["id"], name_ko=d["name_ko"], name_en=None, name_zh=None, variant_of=None, variant=None,
+                    derived_from=d["from"], note=d["note"], verified={"in_game": True, "date": "2026-12-18"})
+        p = sorted(pw.get(d["name_ko"][0], set()))
+        if p:
+            base["power"] = p[0]
+        machines.append(base)
 
 
 def md_power() -> dict:
@@ -193,13 +216,14 @@ def report(machines: list[dict], commit: str | None) -> str:
     unmapped = [m["id"] for m in machines if not m["name_ko"]]
     L += ["", "## 원본 md에 없는 IP 설비(이름 대응 없음)", "", ", ".join(f"`{u}`" for u in unmapped) or "없음"]
     L += ["", "## 명세 §6 게임 확인 요청(크기·포트·범위)", "",
-          "| 설비 | IP 크기 | 포트(회전 0, [x,y] 면 방향 종류) | 범위 |", "| --- | --- | --- | --- |"]
+          "| 설비 | IP 크기 | 포트(회전 0, [x,y] 면 방향 종류) | 범위 | 게임 확인 |", "| --- | --- | --- | --- | --- |"]
     for ko in CONFIRM:
         for m in by_ko.get(ko, []):
             ps = "<br>".join(f"{p['dir'][:2] == 'in' and '입' or '출'} {p['pos']} {p['face']} {p['lane']}" for p in m["ports"])
             rng = "<br>".join(f"{r['kind']} x={r['rects'][0]['x']} y={r['rects'][0]['y']} "
                               f"{r['rects'][0]['w']}×{r['rects'][0]['h']}" for r in m["ranges"]) or "-"
-            L.append(f"| {ko} (`{m['id']}`) | {m['w']}×{m['h']} | {ps or '-'} | {rng} |")
+            ok = m["verified"]["date"] if m["verified"]["in_game"] else "미확인"
+            L.append(f"| {ko} (`{m['id']}`) | {m['w']}×{m['h']} | {ps or '-'} | {rng} | {ok} |")
     return "\n".join(L) + "\n"
 
 
@@ -207,18 +231,21 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("ip_repo", nargs="?", type=Path, help="IndustrialPlanner 저장소 경로")
     ap.add_argument("--entities", type=Path, help="미리 덤프한 JSON({entities, en, zh})")
-    ap.add_argument("--save-dump", type=Path, help="덤프 JSON 저장 경로")
+    ap.add_argument("--save-dump", type=Path, help="덤프 JSON 저장 경로(IP 커밋도 함께 저장)")
+    ap.add_argument("--commit", help="--entities 사용 시 IP 커밋 표기")
     a = ap.parse_args(argv)
     if a.entities:
         raw = json.loads(a.entities.read_text(encoding="utf-8"))
     elif a.ip_repo:
         raw = dump(a.ip_repo)
+        raw["commit"] = git_head(a.ip_repo)
         if a.save_dump:
             a.save_dump.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
     else:
         ap.error("IP 저장소 경로 또는 --entities 가 필요합니다")
-    commit = git_head(a.ip_repo) if a.ip_repo else raw.get("commit")
+    commit = a.commit or raw.get("commit")
     machines = convert(raw)
+    add_derived(machines)
     doc = {"schema": 1, "source": {"name": "IndustrialPlanner", "license": "MIT (비공개 저장소 개인용)",
                                    "commit": commit},
            "coords": "회전 0, 왼쪽 위 (0,0), x 오른쪽 +, y 아래 +. 회전은 시계 방향 90° 단위",
