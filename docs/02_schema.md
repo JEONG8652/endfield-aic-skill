@@ -27,6 +27,8 @@
 | node | (extract) 채취 지점 이름 |
 | rules | 비고에서 **명시적 문장만** 구조화: `env_effects`(안정 환경 분리 필터 ×0.5), `reversible`, `upkeep [{item, ppm}]`(전환기 상시 소모), `fuel_power`(배터리 발전량), `machine_limit`(천화로 16대), `slots {capacity, used?}` |
 
+역방향 레코드(전환기, 자동 생성): 원본 행이 아니라 `raw`가 없고 `derived: {from, rule: "reverse"}`가 붙습니다. `source_line`은 원래 행 번호입니다.
+
 `logistics`: `time_s, per_cycle, ppm, medium (belt|pipe)` + notes 원문.
 `env_conversion`/`special`: 수치가 문장으로 된 행이라 `inputs_raw/outputs_raw/notes` 원문 보존. 규칙(중첩 확률표, n = 영역 내 벨트 칸 ÷ 5 등)은 `reference/rules.md`와 코드 상수로 옮깁니다(후속).
 
@@ -35,7 +37,7 @@
 { "regions": { "무릉": {"extraction_ppm": {"식양 기체": {"ppm": 360, "machine": "기체 수집기", "notes": "...", "source_line": 21}, ...}},
                "4번 협곡": {...} } }
 ```
-표에 없는 자원 = 0. 액체류는 원본에 상한이 없어 기록하지 않습니다(검사 제외).
+표에 없는 자원 = 0. 단, `unlimited` 목록의 액체류(양수기 채취 대상)는 **상한 없음**(2026-12-18 확인)으로 검사하지 않습니다.
 
 ## data/machines.json (후속, `import_industrialplanner.py`)
 명세 초안에서 바꾼 점:

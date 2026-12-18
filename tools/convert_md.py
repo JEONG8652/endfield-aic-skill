@@ -37,6 +37,9 @@ REPORT = ROOT / "docs" / "convert_report.md"
 
 SCHEMA_VERSION = 1
 
+# 역방향 레시피를 자동 생성하는 설비(2026-12-18 재희 님 확인: 전환기는 모두 역방향 가능, 시간 동일).
+REVERSIBLE_MACHINES = ("액체-기체 전환기", "고체-기체 전환기")
+
 # md 섹션 제목 → kind
 SECTION_KIND = {
     "자원 채집": "extract",
@@ -394,6 +397,34 @@ def find_name_variants(records: list[dict], issues: list[Issue]) -> None:
 
 # ---------------------------------------------------------------------------
 
+def make_reverse(records: list[dict], issues: list[Issue]) -> list[dict]:
+    """전환기 레시피의 입력·출력을 맞바꾼 역방향 레코드를 만든다.
+
+    원본 행이 아니므로 raw 는 없고 derived 에 근거를 남긴다. 확률 출력은 뒤집지 않는다.
+    """
+    existing = {r["id"] for r in records}
+    out = []
+    for r in records:
+        if r["kind"] != "craft" or r["machine"] not in REVERSIBLE_MACHINES:
+            continue
+        if any(o.get("prob") is not None for o in r["outputs"]):
+            issues.append(Issue("flag", f"L{r['source_line']}", "확률 출력이 있어 역방향을 만들지 않음"))
+            continue
+        rev = {k: v for k, v in r.items() if k not in ("raw", "id", "notes", "tier")}
+        rev["inputs"] = [{"item": o["item"], "qty": o["qty"]} for o in r["outputs"]]
+        rev["outputs"] = [{"item": i["item"], "qty": i["qty"]} for i in r["inputs"]]
+        rev["rules"] = {k: v for k, v in r["rules"].items() if k != "reversible"}
+        rev["derived"] = {"from": r["id"], "rule": "reverse"}
+        ins = "+".join(i["item"] for i in rev["inputs"])
+        outs = "+".join(o["item"] for o in rev["outputs"])
+        rev["id"] = f"{r['machine']}:{ins}>{outs}"
+        if rev["id"] in existing:
+            continue  # 원본에 이미 그 방향 행이 있으면 원본을 쓴다
+        existing.add(rev["id"])
+        out.append(rev)
+    return out
+
+
 def convert(recipe_text: str, limit_text: str):
     issues: list[Issue] = []
     records = []
@@ -414,7 +445,17 @@ def convert(recipe_text: str, limit_text: str):
     make_ids(records, issues)
     find_name_variants(records, issues)
     summary = verify(recipe_text, records, issues)
+    derived = make_reverse(records, issues)
+    summary["derived"] = len(derived)
+    records = records + derived
     regions = convert_limits(limit_text, issues)
+    # 액체류는 채취 상한 없음(원본 '지역 상한 미기재', 2026-12-18 확인). 양수기 채취 대상 액체를 지역별로 표시한다.
+    for r in records:
+        if r["kind"] == "extract" and "양수기" in r["machine"] and r["region"] in regions:
+            lst = regions[r["region"]].setdefault("unlimited", [])
+            for o in r["outputs"]:
+                if o["item"] not in lst:
+                    lst.append(o["item"])
     return records, regions, issues, summary
 
 
@@ -430,6 +471,7 @@ def write_report(summary: dict, issues: list[Issue]) -> str:
         f"`source/muleung_extraction_limits.md` (sha256 `{sha256(LIMIT_MD)[:12]}`)",
         f"- 원본 표 데이터 행: **{summary['md_rows']}**, 변환 레코드: **{summary['records']}**, "
         f"누락: **{len(summary['missing'])}**, 원본에 없는 레코드: **{len(summary['extra'])}**",
+        f"- 자동 생성 역방향 레코드(전환기): **{summary.get('derived', 0)}** (원본 행 수와 별도)",
         "",
         "| 섹션 | 원본 행 | 레코드 |",
         "| --- | --- | --- |",
@@ -469,7 +511,7 @@ def main(argv=None) -> int:
         REPORT.parent.mkdir(exist_ok=True)
         REPORT.write_text(report, encoding="utf-8")
 
-    print(f"원본 행 {summary['md_rows']} / 레코드 {summary['records']} / 누락 {len(summary['missing'])} / "
+    print(f"원본 행 {summary['md_rows']} / 레코드 {summary['records']} (+역방향 {summary['derived']}) / 누락 {len(summary['missing'])} / "
           f"오류 {len(errors)} / 수치 불일치 {sum(i.level == 'mismatch' for i in issues)} / "
           f"확인 필요 {sum(i.level == 'flag' for i in issues)}")
     return 1 if errors else 0

@@ -20,7 +20,7 @@ class TestConvert(unittest.TestCase):
         records, _, issues, summary = run()
         self.assertEqual(summary["missing"], [])
         self.assertEqual(summary["extra"], [])
-        self.assertEqual(summary["md_rows"], len(records))
+        self.assertEqual(summary["md_rows"], len([r for r in records if "derived" not in r]))
         self.assertEqual([i for i in issues if i.level in ("error", "mismatch")], [])
 
     def test_ids_unique(self):
@@ -37,14 +37,38 @@ class TestConvert(unittest.TestCase):
 
     def test_rules(self):
         records, *_ = run()
-        by = {r["source_line"]: r for r in records}
-        self.assertEqual(by[511]["env"], "stable")
-        self.assertEqual(by[602]["env"], "acid")
-        self.assertEqual(by[594]["rules"]["upkeep"], [{"item": "식양 기체", "ppm": 6.0}])
-        self.assertTrue(by[594]["rules"]["reversible"])
-        self.assertEqual(by[501]["rules"]["fuel_power"], 6400)
-        self.assertEqual([(o["item"], o["prob"]) for o in by[603]["outputs"]],
+        by = {r["id"]: r for r in records}
+        self.assertEqual(by["천화로:청정수+카본 조각>식양"]["env"], "stable")
+        self.assertEqual(by["기체 반응로:혁동 기체+식양 기체>작동 기체"]["env"], "acid")
+        conv = by["고체-기체 전환기:식양>식양 기체"]
+        self.assertEqual(conv["rules"]["upkeep"], [{"item": "식양 기체", "ppm": 6.0}])
+        self.assertTrue(conv["rules"]["reversible"])
+        self.assertEqual(by["포장기(무릉):형식양+고운 오리지늄 가루>고용량 무릉 배터리"]["rules"]["fuel_power"], 6400)
+        r = by["기체 반응로:기체 형식양+기체 형동>맑은 기체 휘동+탁한 기체 휘동"]
+        self.assertEqual([(o["item"], o["prob"]) for o in r["outputs"]],
                          [("맑은 기체 휘동", 0.5), ("탁한 기체 휘동", 0.5)])
+
+    def test_confirmed_values_2026_12_18(self):
+        """재희 님 확인 반영분: 확장 반응기 전력 100, IP 수치 3건, 추가 레시피."""
+        records, *_ = run()
+        by = {r["id"]: r for r in records}
+        self.assertTrue(all(r["power"] == 100.0 for r in records if r["machine"] == "확장 반응기"))
+        self.assertIn("재배기(액체):금초 씨앗+청정수>금초", by)
+        self.assertEqual(by["포장기(무릉):명형 적동 부품+명형 식양>적동 명양 부품"]["outputs"][0]["qty"], 5.0)
+        self.assertEqual(by["고체-기체 전환기:혁동 조각>혁동 기체"]["outputs"][0]["qty"], 2.0)
+        self.assertIn("오염수 처리기:탁한 기체 휘동>-", by)
+        self.assertIn("충진기(기체):작동 기체+적동 내압 캔>적동 내압 캔(작동 기체 담기 완료)", by)
+        self.assertIn("분해기:혁동 병(적동 용액 담기 완료)>적동 용액+혁동 병", by)
+
+    def test_reverse_generated(self):
+        records, _, _, summary = run()
+        by = {r["id"]: r for r in records}
+        rev = by["고체-기체 전환기:혁동 기체>혁동 조각"]
+        self.assertEqual(rev["inputs"], [{"item": "혁동 기체", "qty": 2.0}])
+        self.assertEqual(rev["outputs"], [{"item": "혁동 조각", "qty": 1.0}])
+        self.assertEqual(rev["derived"]["rule"], "reverse")
+        self.assertEqual(rev["rules"]["upkeep"], [{"item": "식양 기체", "ppm": 6.0}])
+        self.assertEqual(summary["derived"], 14)
 
     def test_regions(self):
         _, regions, *_ = run()
@@ -52,6 +76,8 @@ class TestConvert(unittest.TestCase):
         self.assertEqual(m["식양 기체"]["ppm"], 360)
         self.assertEqual(m["적동 광석"]["ppm"], 600)
         self.assertEqual(regions["4번 협곡"]["extraction_ppm"]["페리움 광석"]["ppm"], 1080)
+        self.assertIn("청정수", regions["무릉"]["unlimited"])
+        self.assertNotIn("unlimited", regions["4번 협곡"])
 
     def test_detects_rate_mismatch(self):
         bad = RECIPE.replace("| 오리지늄 광물 | 1.0 | 오리고 크러스트 | 1.0 | 2.0 | 1 | 0.5 | 30 |",

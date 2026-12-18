@@ -4,7 +4,7 @@
   "game_version": "1.7",
   "generated_by": "tools/convert_md.py",
   "source": "source/endfieldrecipies.md",
-  "source_sha256": "a6423b2456508012b49542fd1ff869842481ad9ad23cf87d9fb83f6bbfa7c599"
+  "source_sha256": "adb74f296edd9c0bb1ef0570fb5605a652d8e97c5c05c19bd32b5ae80a82b3c2"
  },
  "recipes": [
   {
@@ -3258,8 +3258,8 @@
    "raw": {
     "region": "무릉",
     "machine": "재배기(액체)",
-    "inputs": "금초 씨앗",
-    "input_qty": "1.0",
+    "inputs": "금초 씨앗 & 청정수",
+    "input_qty": "1.0 & 1.0",
     "outputs": "금초",
     "tier": "1.0",
     "time_s": "2.0",
@@ -3276,6 +3276,10 @@
     {
      "item": "금초 씨앗",
      "qty": 1.0
+    },
+    {
+     "item": "청정수",
+     "qty": 1.0
     }
    ],
    "outputs": [
@@ -3286,7 +3290,7 @@
    ],
    "rules": {},
    "env": null,
-   "id": "재배기(액체):금초 씨앗>금초"
+   "id": "재배기(액체):금초 씨앗+청정수>금초"
   },
   {
    "kind": "craft",
@@ -3297,8 +3301,8 @@
    "raw": {
     "region": "무릉",
     "machine": "재배기(액체)",
-    "inputs": "야침 씨앗",
-    "input_qty": "1.0",
+    "inputs": "야침 씨앗 & 청정수",
+    "input_qty": "1.0 & 1.0",
     "outputs": "야침",
     "tier": "1.0",
     "time_s": "2.0",
@@ -3315,6 +3319,10 @@
     {
      "item": "야침 씨앗",
      "qty": 1.0
+    },
+    {
+     "item": "청정수",
+     "qty": 1.0
     }
    ],
    "outputs": [
@@ -3325,7 +3333,7 @@
    ],
    "rules": {},
    "env": null,
-   "id": "재배기(액체):야침 씨앗>야침"
+   "id": "재배기(액체):야침 씨앗+청정수>야침"
   },
   {
    "kind": "craft",
@@ -3483,8 +3491,43 @@
    "kind": "craft",
    "section": "기초 생산",
    "region": "무릉",
-   "machine": "성형기(무릉)",
+   "machine": "오염수 처리기",
    "source_line": 375,
+   "raw": {
+    "region": "무릉",
+    "machine": "오염수 처리기",
+    "inputs": "탁한 기체 휘동",
+    "input_qty": "1.0",
+    "outputs": "-",
+    "tier": "11.0",
+    "time_s": "2.0",
+    "output_qty": "-",
+    "pps": "-",
+    "ppm": "-",
+    "power": "50.0",
+    "notes": "오염수 / 폐액 제거 시설"
+   },
+   "notes": "오염수 / 폐액 제거 시설",
+   "tier": 11.0,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "탁한 기체 휘동",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [],
+   "rules": {},
+   "env": null,
+   "id": "오염수 처리기:탁한 기체 휘동>-"
+  },
+  {
+   "kind": "craft",
+   "section": "기초 생산",
+   "region": "무릉",
+   "machine": "성형기(무릉)",
+   "source_line": 376,
    "raw": {
     "region": "무릉",
     "machine": "성형기(무릉)",
@@ -3524,7 +3567,7 @@
    "section": "기초 생산",
    "region": "무릉",
    "machine": "성형기(무릉)",
-   "source_line": 376,
+   "source_line": 377,
    "raw": {
     "region": "무릉",
     "machine": "성형기(무릉)",
@@ -3564,7 +3607,7 @@
    "section": "기초 생산",
    "region": "무릉",
    "machine": "성형기(무릉)",
-   "source_line": 377,
+   "source_line": 378,
    "raw": {
     "region": "무릉",
     "machine": "성형기(무릉)",
@@ -3607,7 +3650,7 @@
    "section": "기초 생산",
    "region": "무릉",
    "machine": "부품 가공기(무릉)",
-   "source_line": 378,
+   "source_line": 379,
    "raw": {
     "region": "무릉",
     "machine": "부품 가공기(무릉)",
@@ -3647,7 +3690,7 @@
    "section": "기초 생산",
    "region": "무릉",
    "machine": "부품 가공기(무릉)",
-   "source_line": 379,
+   "source_line": 380,
    "raw": {
     "region": "무릉",
     "machine": "부품 가공기(무릉)",
@@ -3687,7 +3730,7 @@
    "section": "기초 생산",
    "region": "무릉",
    "machine": "부품 가공기(무릉)",
-   "source_line": 380,
+   "source_line": 381,
    "raw": {
     "region": "무릉",
     "machine": "부품 가공기(무릉)",
@@ -3727,7 +3770,7 @@
    "section": "기초 생산",
    "region": "무릉",
    "machine": "부품 가공기(무릉)",
-   "source_line": 381,
+   "source_line": 382,
    "raw": {
     "region": "무릉",
     "machine": "부품 가공기(무릉)",
@@ -3767,7 +3810,7 @@
    "section": "기초 생산",
    "region": "무릉",
    "machine": "부품 가공기(무릉)",
-   "source_line": 382,
+   "source_line": 383,
    "raw": {
     "region": "무릉",
     "machine": "부품 가공기(무릉)",
@@ -3807,7 +3850,7 @@
    "section": "기초 생산",
    "region": "무릉",
    "machine": "부품 가공기(무릉)",
-   "source_line": 383,
+   "source_line": 384,
    "raw": {
     "region": "무릉",
     "machine": "부품 가공기(무릉)",
@@ -3847,7 +3890,7 @@
    "section": "기초 생산",
    "region": "무릉",
    "machine": "분쇄기(무릉)",
-   "source_line": 384,
+   "source_line": 385,
    "raw": {
     "region": "무릉",
     "machine": "분쇄기(무릉)",
@@ -3886,7 +3929,7 @@
    "section": "명 / 회 / 형 환경 변환",
    "region": "무릉",
    "machine": "명 환경(명회로)",
-   "source_line": 392,
+   "source_line": 393,
    "raw": {
     "region": "무릉",
     "machine": "명 환경(명회로)",
@@ -3928,7 +3971,7 @@
    "section": "명 / 회 / 형 환경 변환",
    "region": "무릉",
    "machine": "명 환경(명회로)",
-   "source_line": 393,
+   "source_line": 394,
    "raw": {
     "region": "무릉",
     "machine": "명 환경(명회로)",
@@ -3970,7 +4013,7 @@
    "section": "명 / 회 / 형 환경 변환",
    "region": "무릉",
    "machine": "회 환경(명회로)",
-   "source_line": 394,
+   "source_line": 395,
    "raw": {
     "region": "무릉",
     "machine": "회 환경(명회로)",
@@ -4012,7 +4055,7 @@
    "section": "명 / 회 / 형 환경 변환",
    "region": "무릉",
    "machine": "회 환경(명회로)",
-   "source_line": 395,
+   "source_line": 396,
    "raw": {
     "region": "무릉",
     "machine": "회 환경(명회로)",
@@ -4054,7 +4097,7 @@
    "section": "명 / 회 / 형 환경 변환",
    "region": "무릉",
    "machine": "형 영역(명·회 혼합 중첩)",
-   "source_line": 396,
+   "source_line": 397,
    "raw": {
     "region": "무릉",
     "machine": "형 영역(명·회 혼합 중첩)",
@@ -4096,7 +4139,7 @@
    "section": "명 / 회 / 형 환경 변환",
    "region": "무릉",
    "machine": "형 영역(명·회 혼합 중첩)",
-   "source_line": 397,
+   "source_line": 398,
    "raw": {
     "region": "무릉",
     "machine": "형 영역(명·회 혼합 중첩)",
@@ -4138,7 +4181,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "장비 부품 합성기(4번 협곡)",
-   "source_line": 403,
+   "source_line": 404,
    "raw": {
     "region": "4번 협곡",
     "machine": "장비 부품 합성기(4번 협곡)",
@@ -4181,7 +4224,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "장비 부품 합성기(4번 협곡)",
-   "source_line": 404,
+   "source_line": 405,
    "raw": {
     "region": "4번 협곡",
     "machine": "장비 부품 합성기(4번 협곡)",
@@ -4224,7 +4267,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "장비 부품 합성기(4번 협곡)",
-   "source_line": 405,
+   "source_line": 406,
    "raw": {
     "region": "4번 협곡",
     "machine": "장비 부품 합성기(4번 협곡)",
@@ -4267,7 +4310,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "충진기(기본)",
-   "source_line": 406,
+   "source_line": 407,
    "raw": {
     "region": "4번 협곡",
     "machine": "충진기(기본)",
@@ -4310,7 +4353,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "충진기(기본)",
-   "source_line": 407,
+   "source_line": 408,
    "raw": {
     "region": "4번 협곡",
     "machine": "충진기(기본)",
@@ -4353,7 +4396,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "충진기(기본)",
-   "source_line": 408,
+   "source_line": 409,
    "raw": {
     "region": "4번 협곡",
     "machine": "충진기(기본)",
@@ -4396,7 +4439,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "충진기(기본)",
-   "source_line": 409,
+   "source_line": 410,
    "raw": {
     "region": "4번 협곡",
     "machine": "충진기(기본)",
@@ -4439,7 +4482,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "충진기(기본)",
-   "source_line": 410,
+   "source_line": 411,
    "raw": {
     "region": "4번 협곡",
     "machine": "충진기(기본)",
@@ -4482,7 +4525,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "충진기(기본)",
-   "source_line": 411,
+   "source_line": 412,
    "raw": {
     "region": "4번 협곡",
     "machine": "충진기(기본)",
@@ -4525,7 +4568,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "포장기(4번 협곡)",
-   "source_line": 412,
+   "source_line": 413,
    "raw": {
     "region": "4번 협곡",
     "machine": "포장기(4번 협곡)",
@@ -4568,7 +4611,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "포장기(4번 협곡)",
-   "source_line": 413,
+   "source_line": 414,
    "raw": {
     "region": "4번 협곡",
     "machine": "포장기(4번 협곡)",
@@ -4614,7 +4657,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "포장기(4번 협곡)",
-   "source_line": 414,
+   "source_line": 415,
    "raw": {
     "region": "4번 협곡",
     "machine": "포장기(4번 협곡)",
@@ -4660,7 +4703,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "포장기(4번 협곡)",
-   "source_line": 415,
+   "source_line": 416,
    "raw": {
     "region": "4번 협곡",
     "machine": "포장기(4번 협곡)",
@@ -4706,7 +4749,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "연마기",
-   "source_line": 416,
+   "source_line": 417,
    "raw": {
     "region": "4번 협곡",
     "machine": "연마기",
@@ -4749,7 +4792,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "연마기",
-   "source_line": 417,
+   "source_line": 418,
    "raw": {
     "region": "4번 협곡",
     "machine": "연마기",
@@ -4792,7 +4835,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "연마기",
-   "source_line": 418,
+   "source_line": 419,
    "raw": {
     "region": "4번 협곡",
     "machine": "연마기",
@@ -4835,7 +4878,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "연마기",
-   "source_line": 419,
+   "source_line": 420,
    "raw": {
     "region": "4번 협곡",
     "machine": "연마기",
@@ -4878,7 +4921,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "연마기",
-   "source_line": 420,
+   "source_line": 421,
    "raw": {
     "region": "4번 협곡",
     "machine": "연마기",
@@ -4921,7 +4964,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "연마기",
-   "source_line": 421,
+   "source_line": 422,
    "raw": {
     "region": "4번 협곡",
     "machine": "연마기",
@@ -4964,7 +5007,7 @@
    "section": "합성과 제작",
    "region": "4번 협곡",
    "machine": "연마기",
-   "source_line": 422,
+   "source_line": 423,
    "raw": {
     "region": "4번 협곡",
     "machine": "연마기",
@@ -5007,7 +5050,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "장비 부품 합성기(무릉)",
-   "source_line": 423,
+   "source_line": 424,
    "raw": {
     "region": "무릉",
     "machine": "장비 부품 합성기(무릉)",
@@ -5050,7 +5093,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "장비 부품 합성기(무릉)",
-   "source_line": 424,
+   "source_line": 425,
    "raw": {
     "region": "무릉",
     "machine": "장비 부품 합성기(무릉)",
@@ -5093,7 +5136,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "장비 부품 합성기(무릉)",
-   "source_line": 425,
+   "source_line": 426,
    "raw": {
     "region": "무릉",
     "machine": "장비 부품 합성기(무릉)",
@@ -5136,7 +5179,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "장비 부품 합성기(무릉)",
-   "source_line": 426,
+   "source_line": 427,
    "raw": {
     "region": "무릉",
     "machine": "장비 부품 합성기(무릉)",
@@ -5179,7 +5222,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 427,
+   "source_line": 428,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5222,7 +5265,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 428,
+   "source_line": 429,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5265,7 +5308,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 429,
+   "source_line": 430,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5308,7 +5351,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 430,
+   "source_line": 431,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5351,7 +5394,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 431,
+   "source_line": 432,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5394,7 +5437,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 432,
+   "source_line": 433,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5437,7 +5480,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 433,
+   "source_line": 434,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5480,7 +5523,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 434,
+   "source_line": 435,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5523,7 +5566,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 435,
+   "source_line": 436,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5566,7 +5609,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 436,
+   "source_line": 437,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5609,7 +5652,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 437,
+   "source_line": 438,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5652,7 +5695,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 438,
+   "source_line": 439,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5695,7 +5738,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 439,
+   "source_line": 440,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5738,7 +5781,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 440,
+   "source_line": 441,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5781,7 +5824,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 441,
+   "source_line": 442,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5824,7 +5867,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 442,
+   "source_line": 443,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5867,7 +5910,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 443,
+   "source_line": 444,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5910,7 +5953,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 444,
+   "source_line": 445,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5953,7 +5996,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 445,
+   "source_line": 446,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -5996,7 +6039,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 446,
+   "source_line": 447,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6039,7 +6082,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 447,
+   "source_line": 448,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6082,7 +6125,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 448,
+   "source_line": 449,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6125,7 +6168,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 449,
+   "source_line": 450,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6168,7 +6211,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 450,
+   "source_line": 451,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6211,7 +6254,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 451,
+   "source_line": 452,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6254,7 +6297,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 452,
+   "source_line": 453,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6297,7 +6340,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 453,
+   "source_line": 454,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6340,7 +6383,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 454,
+   "source_line": 455,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6383,7 +6426,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 455,
+   "source_line": 456,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6426,7 +6469,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 456,
+   "source_line": 457,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6469,7 +6512,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 457,
+   "source_line": 458,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6512,7 +6555,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 458,
+   "source_line": 459,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6555,7 +6598,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 459,
+   "source_line": 460,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6598,7 +6641,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 460,
+   "source_line": 461,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6641,7 +6684,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 461,
+   "source_line": 462,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6684,7 +6727,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 462,
+   "source_line": 463,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6727,7 +6770,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 463,
+   "source_line": 464,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6770,7 +6813,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 464,
+   "source_line": 465,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6813,7 +6856,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 465,
+   "source_line": 466,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6856,7 +6899,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 466,
+   "source_line": 467,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6899,7 +6942,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 467,
+   "source_line": 468,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6942,7 +6985,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 468,
+   "source_line": 469,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -6985,7 +7028,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 469,
+   "source_line": 470,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7028,7 +7071,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 470,
+   "source_line": 471,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7071,7 +7114,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 471,
+   "source_line": 472,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7114,7 +7157,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 472,
+   "source_line": 473,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7157,7 +7200,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 473,
+   "source_line": 474,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7200,7 +7243,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 474,
+   "source_line": 475,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7243,7 +7286,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 475,
+   "source_line": 476,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7286,7 +7329,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 476,
+   "source_line": 477,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7329,7 +7372,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 477,
+   "source_line": 478,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7372,7 +7415,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 478,
+   "source_line": 479,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7415,7 +7458,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 479,
+   "source_line": 480,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7458,7 +7501,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(액체)",
-   "source_line": 480,
+   "source_line": 481,
    "raw": {
     "region": "무릉",
     "machine": "충진기(액체)",
@@ -7500,8 +7543,524 @@
    "kind": "craft",
    "section": "합성과 제작",
    "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 482,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "적동 용액 & 자수정 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "자수정 병(적동 용액 담기 완료)",
+    "tier": "4.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 4.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "자수정 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "자수정 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):적동 용액+자수정 병>자수정 병(적동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 483,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "적동 용액 & 페리움 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "페리움 병(적동 용액 담기 완료)",
+    "tier": "4.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 4.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "페리움 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "페리움 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):적동 용액+페리움 병>페리움 병(적동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 484,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "적동 용액 & 강철 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "강철 병(적동 용액 담기 완료)",
+    "tier": "6.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 6.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "강철 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "강철 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):적동 용액+강철 병>강철 병(적동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 485,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "적동 용액 & 크리스톤 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "크리스톤 병(적동 용액 담기 완료)",
+    "tier": "6.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 6.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "크리스톤 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "크리스톤 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):적동 용액+크리스톤 병>크리스톤 병(적동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 486,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "적동 용액 & 적동 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "적동 병(적동 용액 담기 완료)",
+    "tier": "4.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 4.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "적동 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "적동 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):적동 용액+적동 병>적동 병(적동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 487,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "적동 용액 & 혁동 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "혁동 병(적동 용액 담기 완료)",
+    "tier": "7.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 7.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "혁동 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "혁동 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):적동 용액+혁동 병>혁동 병(적동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 488,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "혁동 용액 & 자수정 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "자수정 병(혁동 용액 담기 완료)",
+    "tier": "5.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 5.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "자수정 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "자수정 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):혁동 용액+자수정 병>자수정 병(혁동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 489,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "혁동 용액 & 페리움 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "페리움 병(혁동 용액 담기 완료)",
+    "tier": "5.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 5.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "페리움 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "페리움 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):혁동 용액+페리움 병>페리움 병(혁동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 490,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "혁동 용액 & 강철 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "강철 병(혁동 용액 담기 완료)",
+    "tier": "6.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 6.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "강철 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "강철 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):혁동 용액+강철 병>강철 병(혁동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 491,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "혁동 용액 & 크리스톤 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "크리스톤 병(혁동 용액 담기 완료)",
+    "tier": "6.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 6.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "크리스톤 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "크리스톤 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):혁동 용액+크리스톤 병>크리스톤 병(혁동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 492,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "혁동 용액 & 적동 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "적동 병(혁동 용액 담기 완료)",
+    "tier": "5.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 5.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "적동 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "적동 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):혁동 용액+적동 병>적동 병(혁동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "충진기(액체)",
+   "source_line": 493,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(액체)",
+    "inputs": "혁동 용액 & 혁동 병",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "혁동 병(혁동 용액 담기 완료)",
+    "tier": "7.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 7.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "혁동 병",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "혁동 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(액체):혁동 용액+혁동 병>혁동 병(혁동 용액 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
    "machine": "충진기(기체)",
-   "source_line": 481,
+   "source_line": 494,
    "raw": {
     "region": "무릉",
     "machine": "충진기(기체)",
@@ -7544,7 +8103,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(기체)",
-   "source_line": 482,
+   "source_line": 495,
    "raw": {
     "region": "무릉",
     "machine": "충진기(기체)",
@@ -7587,7 +8146,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(기체)",
-   "source_line": 483,
+   "source_line": 496,
    "raw": {
     "region": "무릉",
     "machine": "충진기(기체)",
@@ -7630,7 +8189,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(기체)",
-   "source_line": 484,
+   "source_line": 497,
    "raw": {
     "region": "무릉",
     "machine": "충진기(기체)",
@@ -7673,7 +8232,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(기체)",
-   "source_line": 485,
+   "source_line": 498,
    "raw": {
     "region": "무릉",
     "machine": "충진기(기체)",
@@ -7716,7 +8275,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(기체)",
-   "source_line": 486,
+   "source_line": 499,
    "raw": {
     "region": "무릉",
     "machine": "충진기(기체)",
@@ -7759,7 +8318,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "충진기(기체)",
-   "source_line": 487,
+   "source_line": 500,
    "raw": {
     "region": "무릉",
     "machine": "충진기(기체)",
@@ -7801,8 +8360,51 @@
    "kind": "craft",
    "section": "합성과 제작",
    "region": "무릉",
+   "machine": "충진기(기체)",
+   "source_line": 501,
+   "raw": {
+    "region": "무릉",
+    "machine": "충진기(기체)",
+    "inputs": "작동 기체 & 적동 내압 캔",
+    "input_qty": "1.0 & 1.0",
+    "outputs": "적동 내압 캔(작동 기체 담기 완료)",
+    "tier": "9.0",
+    "time_s": "2.0",
+    "output_qty": "1.0",
+    "pps": "0.5",
+    "ppm": "30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 9.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "작동 기체",
+     "qty": 1.0
+    },
+    {
+     "item": "적동 내압 캔",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "적동 내압 캔(작동 기체 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "충진기(기체):작동 기체+적동 내압 캔>적동 내압 캔(작동 기체 담기 완료)"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
    "machine": "포장기(무릉)",
-   "source_line": 488,
+   "source_line": 502,
    "raw": {
     "region": "무릉",
     "machine": "포장기(무릉)",
@@ -7845,7 +8447,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "포장기(무릉)",
-   "source_line": 489,
+   "source_line": 503,
    "raw": {
     "region": "무릉",
     "machine": "포장기(무릉)",
@@ -7888,7 +8490,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "포장기(무릉)",
-   "source_line": 490,
+   "source_line": 504,
    "raw": {
     "region": "무릉",
     "machine": "포장기(무릉)",
@@ -7931,7 +8533,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "포장기(무릉)",
-   "source_line": 491,
+   "source_line": 505,
    "raw": {
     "region": "무릉",
     "machine": "포장기(무릉)",
@@ -7974,7 +8576,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "포장기(무릉)",
-   "source_line": 492,
+   "source_line": 506,
    "raw": {
     "region": "무릉",
     "machine": "포장기(무릉)",
@@ -8020,7 +8622,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "포장기(무릉)",
-   "source_line": 493,
+   "source_line": 507,
    "raw": {
     "region": "무릉",
     "machine": "포장기(무릉)",
@@ -8066,7 +8668,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "포장기(무릉)",
-   "source_line": 494,
+   "source_line": 508,
    "raw": {
     "region": "무릉",
     "machine": "포장기(무릉)",
@@ -8109,7 +8711,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "포장기(무릉)",
-   "source_line": 495,
+   "source_line": 509,
    "raw": {
     "region": "무릉",
     "machine": "포장기(무릉)",
@@ -8118,9 +8720,9 @@
     "outputs": "적동 명양 부품",
     "tier": "11.0",
     "time_s": "10.0",
-    "output_qty": "1.0",
-    "pps": "0.1",
-    "ppm": "6.0",
+    "output_qty": "5.0",
+    "pps": "0.5",
+    "ppm": "30.0",
     "power": "20.0",
     "notes": "설비 1대당 입력: 명형 적동 부품 60 PPM & 명형 식양 30 PPM. 명형 적동 부품 60 PPM = 부품 가공기(무릉) 2대 = 명형 적동 60 PPM(벨트 2줄). 명형 식양은 명 환경 변환품."
    },
@@ -8141,7 +8743,7 @@
    "outputs": [
     {
      "item": "적동 명양 부품",
-     "qty": 1.0
+     "qty": 5.0
     }
    ],
    "rules": {},
@@ -8153,7 +8755,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "포장기(무릉)",
-   "source_line": 496,
+   "source_line": 510,
    "raw": {
     "region": "무릉",
     "machine": "포장기(무릉)",
@@ -8197,7 +8799,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "균형로",
-   "source_line": 497,
+   "source_line": 511,
    "raw": {
     "region": "무릉",
     "machine": "균형로",
@@ -8241,7 +8843,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "균형로",
-   "source_line": 498,
+   "source_line": 512,
    "raw": {
     "region": "무릉",
     "machine": "균형로",
@@ -8285,7 +8887,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "균형로",
-   "source_line": 499,
+   "source_line": 513,
    "raw": {
     "region": "무릉",
     "machine": "균형로",
@@ -8329,7 +8931,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "포장기(무릉)",
-   "source_line": 500,
+   "source_line": 514,
    "raw": {
     "region": "무릉",
     "machine": "포장기(무릉)",
@@ -8373,7 +8975,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "포장기(무릉)",
-   "source_line": 501,
+   "source_line": 515,
    "raw": {
     "region": "무릉",
     "machine": "포장기(무릉)",
@@ -8419,7 +9021,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "반응기",
-   "source_line": 502,
+   "source_line": 516,
    "raw": {
     "region": "무릉",
     "machine": "반응기",
@@ -8468,7 +9070,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "반응기",
-   "source_line": 503,
+   "source_line": 517,
    "raw": {
     "region": "무릉",
     "machine": "반응기",
@@ -8517,7 +9119,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "반응기",
-   "source_line": 504,
+   "source_line": 518,
    "raw": {
     "region": "무릉",
     "machine": "반응기",
@@ -8566,7 +9168,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "반응기",
-   "source_line": 505,
+   "source_line": 519,
    "raw": {
     "region": "무릉",
     "machine": "반응기",
@@ -8619,7 +9221,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "반응기",
-   "source_line": 506,
+   "source_line": 520,
    "raw": {
     "region": "무릉",
     "machine": "반응기",
@@ -8672,7 +9274,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "반응기",
-   "source_line": 507,
+   "source_line": 521,
    "raw": {
     "region": "무릉",
     "machine": "반응기",
@@ -8725,7 +9327,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "반응기",
-   "source_line": 508,
+   "source_line": 522,
    "raw": {
     "region": "무릉",
     "machine": "반응기",
@@ -8774,7 +9376,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "반응기",
-   "source_line": 509,
+   "source_line": 523,
    "raw": {
     "region": "무릉",
     "machine": "반응기",
@@ -8823,7 +9425,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "천화로",
-   "source_line": 510,
+   "source_line": 524,
    "raw": {
     "region": "무릉",
     "machine": "천화로",
@@ -8872,7 +9474,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "천화로",
-   "source_line": 511,
+   "source_line": 525,
    "raw": {
     "region": "무릉",
     "machine": "천화로",
@@ -8918,7 +9520,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "천화로",
-   "source_line": 512,
+   "source_line": 526,
    "raw": {
     "region": "무릉",
     "machine": "천화로",
@@ -8962,7 +9564,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "천화로",
-   "source_line": 513,
+   "source_line": 527,
    "raw": {
     "region": "무릉",
     "machine": "천화로",
@@ -9005,7 +9607,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 514,
+   "source_line": 528,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9048,7 +9650,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 515,
+   "source_line": 529,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9091,7 +9693,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 516,
+   "source_line": 530,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9134,7 +9736,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 517,
+   "source_line": 531,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9177,7 +9779,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 518,
+   "source_line": 532,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9220,7 +9822,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 519,
+   "source_line": 533,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9263,7 +9865,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 520,
+   "source_line": 534,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9306,7 +9908,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 521,
+   "source_line": 535,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9349,7 +9951,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 522,
+   "source_line": 536,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9392,7 +9994,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 523,
+   "source_line": 537,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9435,7 +10037,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 524,
+   "source_line": 538,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9478,7 +10080,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 525,
+   "source_line": 539,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9521,7 +10123,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 526,
+   "source_line": 540,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9564,7 +10166,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 527,
+   "source_line": 541,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9607,7 +10209,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 528,
+   "source_line": 542,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9650,7 +10252,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 529,
+   "source_line": 543,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9693,7 +10295,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 530,
+   "source_line": 544,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9736,7 +10338,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 531,
+   "source_line": 545,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9779,7 +10381,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 532,
+   "source_line": 546,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9822,7 +10424,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 533,
+   "source_line": 547,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9865,7 +10467,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 534,
+   "source_line": 548,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9908,7 +10510,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 535,
+   "source_line": 549,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9951,7 +10553,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 536,
+   "source_line": 550,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -9994,7 +10596,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 537,
+   "source_line": 551,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10037,7 +10639,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 538,
+   "source_line": 552,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10080,7 +10682,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 539,
+   "source_line": 553,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10123,7 +10725,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 540,
+   "source_line": 554,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10166,7 +10768,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 541,
+   "source_line": 555,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10209,7 +10811,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 542,
+   "source_line": 556,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10252,7 +10854,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 543,
+   "source_line": 557,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10295,7 +10897,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 544,
+   "source_line": 558,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10338,7 +10940,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 545,
+   "source_line": 559,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10381,7 +10983,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 546,
+   "source_line": 560,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10424,7 +11026,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 547,
+   "source_line": 561,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10467,7 +11069,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 548,
+   "source_line": 562,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10510,7 +11112,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 549,
+   "source_line": 563,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10553,7 +11155,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 550,
+   "source_line": 564,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10596,7 +11198,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 551,
+   "source_line": 565,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10639,7 +11241,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 552,
+   "source_line": 566,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10682,7 +11284,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 553,
+   "source_line": 567,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10725,7 +11327,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 554,
+   "source_line": 568,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10768,7 +11370,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 555,
+   "source_line": 569,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10811,7 +11413,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 556,
+   "source_line": 570,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10854,7 +11456,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 557,
+   "source_line": 571,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10897,7 +11499,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 558,
+   "source_line": 572,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10940,7 +11542,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 559,
+   "source_line": 573,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -10983,7 +11585,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 560,
+   "source_line": 574,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11026,7 +11628,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 561,
+   "source_line": 575,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11069,7 +11671,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 562,
+   "source_line": 576,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11112,7 +11714,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 563,
+   "source_line": 577,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11155,7 +11757,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 564,
+   "source_line": 578,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11198,7 +11800,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 565,
+   "source_line": 579,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11241,7 +11843,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 566,
+   "source_line": 580,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11284,7 +11886,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 567,
+   "source_line": 581,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11327,7 +11929,523 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 568,
+   "source_line": 582,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "자수정 병(적동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "적동 용액 & 자수정 병",
+    "tier": "5.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 5.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "자수정 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "자수정 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:자수정 병(적동 용액 담기 완료)>적동 용액+자수정 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 583,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "페리움 병(적동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "적동 용액 & 페리움 병",
+    "tier": "5.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 5.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "페리움 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "페리움 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:페리움 병(적동 용액 담기 완료)>적동 용액+페리움 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 584,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "강철 병(적동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "적동 용액 & 강철 병",
+    "tier": "7.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 7.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "강철 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "강철 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:강철 병(적동 용액 담기 완료)>적동 용액+강철 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 585,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "크리스톤 병(적동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "적동 용액 & 크리스톤 병",
+    "tier": "7.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 7.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "크리스톤 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "크리스톤 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:크리스톤 병(적동 용액 담기 완료)>적동 용액+크리스톤 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 586,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "적동 병(적동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "적동 용액 & 적동 병",
+    "tier": "5.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 5.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "적동 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "적동 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:적동 병(적동 용액 담기 완료)>적동 용액+적동 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 587,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "혁동 병(적동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "적동 용액 & 혁동 병",
+    "tier": "8.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 8.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "혁동 병(적동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "적동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "혁동 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:혁동 병(적동 용액 담기 완료)>적동 용액+혁동 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 588,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "자수정 병(혁동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "혁동 용액 & 자수정 병",
+    "tier": "6.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 6.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "자수정 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "자수정 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:자수정 병(혁동 용액 담기 완료)>혁동 용액+자수정 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 589,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "페리움 병(혁동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "혁동 용액 & 페리움 병",
+    "tier": "6.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 6.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "페리움 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "페리움 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:페리움 병(혁동 용액 담기 완료)>혁동 용액+페리움 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 590,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "강철 병(혁동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "혁동 용액 & 강철 병",
+    "tier": "7.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 7.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "강철 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "강철 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:강철 병(혁동 용액 담기 완료)>혁동 용액+강철 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 591,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "크리스톤 병(혁동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "혁동 용액 & 크리스톤 병",
+    "tier": "7.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 7.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "크리스톤 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "크리스톤 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:크리스톤 병(혁동 용액 담기 완료)>혁동 용액+크리스톤 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 592,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "적동 병(혁동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "혁동 용액 & 적동 병",
+    "tier": "6.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 6.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "적동 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "적동 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:적동 병(혁동 용액 담기 완료)>혁동 용액+적동 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 593,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "혁동 병(혁동 용액 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "혁동 용액 & 혁동 병",
+    "tier": "8.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 8.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "혁동 병(혁동 용액 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    },
+    {
+     "item": "혁동 병",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:혁동 병(혁동 용액 담기 완료)>혁동 용액+혁동 병"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "분해기",
+   "source_line": 594,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11370,7 +12488,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 569,
+   "source_line": 595,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11413,7 +12531,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 570,
+   "source_line": 596,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11456,7 +12574,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 571,
+   "source_line": 597,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11499,7 +12617,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 572,
+   "source_line": 598,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11542,7 +12660,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 573,
+   "source_line": 599,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11585,7 +12703,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "분해기",
-   "source_line": 574,
+   "source_line": 600,
    "raw": {
     "region": "무릉",
     "machine": "분해기",
@@ -11627,8 +12745,51 @@
    "kind": "craft",
    "section": "합성과 제작",
    "region": "무릉",
+   "machine": "분해기",
+   "source_line": 601,
+   "raw": {
+    "region": "무릉",
+    "machine": "분해기",
+    "inputs": "적동 내압 캔(작동 기체 담기 완료)",
+    "input_qty": "1.0",
+    "outputs": "작동 기체 & 적동 내압 캔",
+    "tier": "9.0",
+    "time_s": "2.0",
+    "output_qty": "1.0 & 1.0",
+    "pps": "0.5 & 0.5",
+    "ppm": "30.0 & 30.0",
+    "power": "20.0",
+    "notes": ""
+   },
+   "tier": 9.0,
+   "power": 20.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "적동 내압 캔(작동 기체 담기 완료)",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "작동 기체",
+     "qty": 1.0
+    },
+    {
+     "item": "적동 내압 캔",
+     "qty": 1.0
+    }
+   ],
+   "rules": {},
+   "env": null,
+   "id": "분해기:적동 내압 캔(작동 기체 담기 완료)>작동 기체+적동 내압 캔"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
    "machine": "정제기",
-   "source_line": 575,
+   "source_line": 602,
    "raw": {
     "region": "무릉",
     "machine": "정제기",
@@ -11671,7 +12832,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "정제기",
-   "source_line": 576,
+   "source_line": 603,
    "raw": {
     "region": "무릉",
     "machine": "정제기",
@@ -11714,7 +12875,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "정제기",
-   "source_line": 577,
+   "source_line": 604,
    "raw": {
     "region": "무릉",
     "machine": "정제기",
@@ -11766,7 +12927,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "정제기",
-   "source_line": 578,
+   "source_line": 605,
    "raw": {
     "region": "무릉",
     "machine": "정제기",
@@ -11818,7 +12979,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "정제기",
-   "source_line": 579,
+   "source_line": 606,
    "raw": {
     "region": "무릉",
     "machine": "정제기",
@@ -11862,7 +13023,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "확장 반응기",
-   "source_line": 580,
+   "source_line": 607,
    "raw": {
     "region": "무릉",
     "machine": "확장 반응기",
@@ -11874,12 +13035,12 @@
     "output_qty": "1.0",
     "pps": "0.5",
     "ppm": "30.0",
-    "power": "50.0",
+    "power": "100.0",
     "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)"
    },
    "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)",
    "tier": 2.0,
-   "power": 50.0,
+   "power": 100.0,
    "time_s": 2.0,
    "inputs": [
     {
@@ -11910,7 +13071,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "확장 반응기",
-   "source_line": 581,
+   "source_line": 608,
    "raw": {
     "region": "무릉",
     "machine": "확장 반응기",
@@ -11922,12 +13083,12 @@
     "output_qty": "1.0",
     "pps": "0.5",
     "ppm": "30.0",
-    "power": "50.0",
+    "power": "100.0",
     "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)"
    },
    "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)",
    "tier": 2.0,
-   "power": 50.0,
+   "power": 100.0,
    "time_s": 2.0,
    "inputs": [
     {
@@ -11958,7 +13119,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "확장 반응기",
-   "source_line": 582,
+   "source_line": 609,
    "raw": {
     "region": "무릉",
     "machine": "확장 반응기",
@@ -11970,12 +13131,12 @@
     "output_qty": "1.0",
     "pps": "0.5",
     "ppm": "30.0",
-    "power": "50.0",
+    "power": "100.0",
     "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)"
    },
    "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)",
    "tier": 6.0,
-   "power": 50.0,
+   "power": 100.0,
    "time_s": 2.0,
    "inputs": [
     {
@@ -12006,7 +13167,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "확장 반응기",
-   "source_line": 583,
+   "source_line": 610,
    "raw": {
     "region": "무릉",
     "machine": "확장 반응기",
@@ -12018,12 +13179,12 @@
     "output_qty": "1.0 & 1.0",
     "pps": "0.5 & 0.5",
     "ppm": "30.0 & 30.0",
-    "power": "50.0",
+    "power": "100.0",
     "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)"
    },
    "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)",
    "tier": 7.0,
-   "power": 50.0,
+   "power": 100.0,
    "time_s": 2.0,
    "inputs": [
     {
@@ -12058,7 +13219,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "확장 반응기",
-   "source_line": 584,
+   "source_line": 611,
    "raw": {
     "region": "무릉",
     "machine": "확장 반응기",
@@ -12070,12 +13231,12 @@
     "output_qty": "1.0 & 1.0",
     "pps": "0.5 & 0.5",
     "ppm": "30.0 & 30.0",
-    "power": "50.0",
+    "power": "100.0",
     "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)"
    },
    "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)",
    "tier": 8.0,
-   "power": 50.0,
+   "power": 100.0,
    "time_s": 2.0,
    "inputs": [
     {
@@ -12110,7 +13271,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "확장 반응기",
-   "source_line": 585,
+   "source_line": 612,
    "raw": {
     "region": "무릉",
     "machine": "확장 반응기",
@@ -12122,12 +13283,12 @@
     "output_qty": "1.0 & 1.0",
     "pps": "0.5 & 0.5",
     "ppm": "30.0 & 30.0",
-    "power": "50.0",
+    "power": "100.0",
     "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)"
    },
    "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)",
    "tier": 5.0,
-   "power": 50.0,
+   "power": 100.0,
    "time_s": 2.0,
    "inputs": [
     {
@@ -12162,7 +13323,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "확장 반응기",
-   "source_line": 586,
+   "source_line": 613,
    "raw": {
     "region": "무릉",
     "machine": "확장 반응기",
@@ -12174,12 +13335,12 @@
     "output_qty": "1.0",
     "pps": "0.5",
     "ppm": "30.0",
-    "power": "50.0",
+    "power": "100.0",
     "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)"
    },
    "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)",
    "tier": 9.0,
-   "power": 50.0,
+   "power": 100.0,
    "time_s": 2.0,
    "inputs": [
     {
@@ -12210,7 +13371,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "확장 반응기",
-   "source_line": 587,
+   "source_line": 614,
    "raw": {
     "region": "무릉",
     "machine": "확장 반응기",
@@ -12222,12 +13383,12 @@
     "output_qty": "1.0",
     "pps": "0.5",
     "ppm": "30.0",
-    "power": "50.0",
+    "power": "100.0",
     "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)"
    },
    "notes": "반응기와 공정 같은데 캐시 구역이 많아서 최대 8슬롯까지 사용 가능(e.g. 청정수&식양&오염수&페리움가루 -> 양정 확장 반응기 1개로 생산가능)",
    "tier": 3.0,
-   "power": 50.0,
+   "power": 100.0,
    "time_s": 2.0,
    "inputs": [
     {
@@ -12258,7 +13419,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "액체-기체 전환기",
-   "source_line": 588,
+   "source_line": 615,
    "raw": {
     "region": "무릉",
     "machine": "액체-기체 전환기",
@@ -12306,7 +13467,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "액체-기체 전환기",
-   "source_line": 589,
+   "source_line": 616,
    "raw": {
     "region": "무릉",
     "machine": "액체-기체 전환기",
@@ -12354,7 +13515,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "액체-기체 전환기",
-   "source_line": 590,
+   "source_line": 617,
    "raw": {
     "region": "무릉",
     "machine": "액체-기체 전환기",
@@ -12402,7 +13563,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "액체-기체 전환기",
-   "source_line": 591,
+   "source_line": 618,
    "raw": {
     "region": "무릉",
     "machine": "액체-기체 전환기",
@@ -12450,7 +13611,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "액체-기체 전환기",
-   "source_line": 592,
+   "source_line": 619,
    "raw": {
     "region": "무릉",
     "machine": "액체-기체 전환기",
@@ -12498,7 +13659,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "액체-기체 전환기",
-   "source_line": 593,
+   "source_line": 620,
    "raw": {
     "region": "무릉",
     "machine": "액체-기체 전환기",
@@ -12546,7 +13707,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "고체-기체 전환기",
-   "source_line": 594,
+   "source_line": 621,
    "raw": {
     "region": "무릉",
     "machine": "고체-기체 전환기",
@@ -12594,7 +13755,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "고체-기체 전환기",
-   "source_line": 595,
+   "source_line": 622,
    "raw": {
     "region": "무릉",
     "machine": "고체-기체 전환기",
@@ -12642,7 +13803,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "고체-기체 전환기",
-   "source_line": 596,
+   "source_line": 623,
    "raw": {
     "region": "무릉",
     "machine": "고체-기체 전환기",
@@ -12690,7 +13851,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "고체-기체 전환기",
-   "source_line": 597,
+   "source_line": 624,
    "raw": {
     "region": "무릉",
     "machine": "고체-기체 전환기",
@@ -12699,9 +13860,9 @@
     "outputs": "혁동 기체",
     "tier": "8.0",
     "time_s": "2.0",
-    "output_qty": "1.0",
-    "pps": "0.5",
-    "ppm": "30.0",
+    "output_qty": "2.0",
+    "pps": "1.0",
+    "ppm": "60.0",
     "power": "50.0",
     "notes": "입력-출력 반대도 가능, 시간은 동일, 기계 동작에 식양 기체 6PPM을 소모함"
    },
@@ -12718,7 +13879,7 @@
    "outputs": [
     {
      "item": "혁동 기체",
-     "qty": 1.0
+     "qty": 2.0
     }
    ],
    "rules": {
@@ -12738,7 +13899,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "고체-기체 전환기",
-   "source_line": 598,
+   "source_line": 625,
    "raw": {
     "region": "무릉",
     "machine": "고체-기체 전환기",
@@ -12786,7 +13947,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "고체-기체 전환기",
-   "source_line": 599,
+   "source_line": 626,
    "raw": {
     "region": "무릉",
     "machine": "고체-기체 전환기",
@@ -12833,7 +13994,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "고체-기체 전환기",
-   "source_line": 600,
+   "source_line": 627,
    "raw": {
     "region": "무릉",
     "machine": "고체-기체 전환기",
@@ -12880,7 +14041,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "고체-기체 전환기",
-   "source_line": 601,
+   "source_line": 628,
    "raw": {
     "region": "무릉",
     "machine": "고체-기체 전환기",
@@ -12927,7 +14088,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "기체 반응로",
-   "source_line": 602,
+   "source_line": 629,
    "raw": {
     "region": "무릉",
     "machine": "기체 반응로",
@@ -12973,7 +14134,7 @@
    "section": "합성과 제작",
    "region": "무릉",
    "machine": "기체 반응로",
-   "source_line": 603,
+   "source_line": 630,
    "raw": {
     "region": "무릉",
     "machine": "기체 반응로",
@@ -13023,7 +14184,7 @@
    "section": "기타",
    "region": "4번 협곡",
    "machine": "열에너지 뱅크",
-   "source_line": 609,
+   "source_line": 636,
    "raw": {
     "region": "4번 협곡",
     "machine": "열에너지 뱅크",
@@ -13049,7 +14210,7 @@
    "section": "기타",
    "region": "무릉",
    "machine": "기체 분산기",
-   "source_line": 610,
+   "source_line": 637,
    "raw": {
     "region": "무릉",
     "machine": "기체 분산기",
@@ -13076,7 +14237,7 @@
    "section": "기타",
    "region": "무릉",
    "machine": "명회로",
-   "source_line": 611,
+   "source_line": 638,
    "raw": {
     "region": "무릉",
     "machine": "명회로",
@@ -13103,7 +14264,7 @@
    "section": "기타",
    "region": "무릉",
    "machine": "분화 명회로",
-   "source_line": 612,
+   "source_line": 639,
    "raw": {
     "region": "무릉",
     "machine": "분화 명회로",
@@ -13130,7 +14291,7 @@
    "section": "기타",
    "region": "무릉",
    "machine": "정수 노드",
-   "source_line": 613,
+   "source_line": 640,
    "raw": {
     "region": "무릉",
     "machine": "정수 노드",
@@ -13151,6 +14312,496 @@
    "time_s": 0.0,
    "rules": {},
    "id": "정수 노드:오염수>양정 폐액"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "액체-기체 전환기",
+   "source_line": 615,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "수증기",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "청정수",
+     "qty": 1.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "액화 식양",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "액체-기체 전환기:청정수>수증기",
+    "rule": "reverse"
+   },
+   "id": "액체-기체 전환기:수증기>청정수"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "액체-기체 전환기",
+   "source_line": 616,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "산성 기체",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "산성 침적물",
+     "qty": 1.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "액화 식양",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "액체-기체 전환기:산성 침적물>산성 기체",
+    "rule": "reverse"
+   },
+   "id": "액체-기체 전환기:산성 기체>산성 침적물"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "액체-기체 전환기",
+   "source_line": 617,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "식양 기체",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "액화 식양",
+     "qty": 1.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "액화 식양",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "액체-기체 전환기:액화 식양>식양 기체",
+    "rule": "reverse"
+   },
+   "id": "액체-기체 전환기:식양 기체>액화 식양"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "액체-기체 전환기",
+   "source_line": 618,
+   "power": 50.0,
+   "time_s": 10.0,
+   "inputs": [
+    {
+     "item": "중식양 기체",
+     "qty": 5.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "액화 중식양",
+     "qty": 2.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "액화 식양",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "액체-기체 전환기:액화 중식양>중식양 기체",
+    "rule": "reverse"
+   },
+   "id": "액체-기체 전환기:중식양 기체>액화 중식양"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "액체-기체 전환기",
+   "source_line": 619,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "적동 기체",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "적동 용액",
+     "qty": 2.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "액화 식양",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "액체-기체 전환기:적동 용액>적동 기체",
+    "rule": "reverse"
+   },
+   "id": "액체-기체 전환기:적동 기체>적동 용액"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "액체-기체 전환기",
+   "source_line": 620,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "혁동 기체",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "혁동 용액",
+     "qty": 1.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "액화 식양",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "액체-기체 전환기:혁동 용액>혁동 기체",
+    "rule": "reverse"
+   },
+   "id": "액체-기체 전환기:혁동 기체>혁동 용액"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "고체-기체 전환기",
+   "source_line": 621,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "식양 기체",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "식양",
+     "qty": 1.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "식양 기체",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "고체-기체 전환기:식양>식양 기체",
+    "rule": "reverse"
+   },
+   "id": "고체-기체 전환기:식양 기체>식양"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "고체-기체 전환기",
+   "source_line": 622,
+   "power": 50.0,
+   "time_s": 10.0,
+   "inputs": [
+    {
+     "item": "중식양 기체",
+     "qty": 5.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "중식양",
+     "qty": 2.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "식양 기체",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "고체-기체 전환기:중식양>중식양 기체",
+    "rule": "reverse"
+   },
+   "id": "고체-기체 전환기:중식양 기체>중식양"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "고체-기체 전환기",
+   "source_line": 623,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "적동 기체",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "적동 조각",
+     "qty": 2.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "식양 기체",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "고체-기체 전환기:적동 조각>적동 기체",
+    "rule": "reverse"
+   },
+   "id": "고체-기체 전환기:적동 기체>적동 조각"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "고체-기체 전환기",
+   "source_line": 624,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "혁동 기체",
+     "qty": 2.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "혁동 조각",
+     "qty": 1.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "식양 기체",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "고체-기체 전환기:혁동 조각>혁동 기체",
+    "rule": "reverse"
+   },
+   "id": "고체-기체 전환기:혁동 기체>혁동 조각"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "고체-기체 전환기",
+   "source_line": 625,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "작동 기체",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "작동 조각",
+     "qty": 1.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "식양 기체",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "고체-기체 전환기:작동 조각>작동 기체",
+    "rule": "reverse"
+   },
+   "id": "고체-기체 전환기:작동 기체>작동 조각"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "고체-기체 전환기",
+   "source_line": 626,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "기체 형식양",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "형식양",
+     "qty": 2.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "식양 기체",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "고체-기체 전환기:형식양>기체 형식양",
+    "rule": "reverse"
+   },
+   "id": "고체-기체 전환기:기체 형식양>형식양"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "고체-기체 전환기",
+   "source_line": 627,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "기체 형동",
+     "qty": 1.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "형동",
+     "qty": 2.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "식양 기체",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "고체-기체 전환기:형동>기체 형동",
+    "rule": "reverse"
+   },
+   "id": "고체-기체 전환기:기체 형동>형동"
+  },
+  {
+   "kind": "craft",
+   "section": "합성과 제작",
+   "region": "무릉",
+   "machine": "고체-기체 전환기",
+   "source_line": 628,
+   "power": 50.0,
+   "time_s": 2.0,
+   "inputs": [
+    {
+     "item": "휘동",
+     "qty": 2.0
+    }
+   ],
+   "outputs": [
+    {
+     "item": "맑은 기체 휘동",
+     "qty": 2.0
+    }
+   ],
+   "rules": {
+    "upkeep": [
+     {
+      "item": "식양 기체",
+      "ppm": 6.0
+     }
+    ]
+   },
+   "env": null,
+   "derived": {
+    "from": "고체-기체 전환기:맑은 기체 휘동>휘동",
+    "rule": "reverse"
+   },
+   "id": "고체-기체 전환기:휘동>맑은 기체 휘동"
   }
  ]
 }
