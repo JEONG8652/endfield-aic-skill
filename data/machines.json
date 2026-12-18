@@ -9,7 +9,9 @@
  "machines": [
   {
    "id": "storager_1",
-   "name_ko": [],
+   "name_ko": [
+    "프로토콜 저장함"
+   ],
    "name_en": "Protocol Stash",
    "name_zh": "协议储存箱",
    "w": 3,
@@ -90,7 +92,9 @@
   },
   {
    "id": "log_hongs_bus",
-   "name_ko": [],
+   "name_ko": [
+    "창고 입출력 라인 기초 장치"
+   ],
    "name_en": "Depot Bus Section",
    "name_zh": "存取线基段",
    "w": 4,
@@ -112,7 +116,9 @@
   },
   {
    "id": "log_hongs_bus_source",
-   "name_ko": [],
+   "name_ko": [
+    "창고 입출력 핵심 장치"
+   ],
    "name_en": "Depot Bus Port",
    "name_zh": "存取线源桩",
    "w": 4,
@@ -134,7 +140,9 @@
   },
   {
    "id": "unloader_1",
-   "name_ko": [],
+   "name_ko": [
+    "창고 출력 포트"
+   ],
    "name_en": "Depot Unloader",
    "name_zh": "仓库取货口",
    "w": 3,
@@ -1448,7 +1456,9 @@
   },
   {
    "id": "loader_1",
-   "name_ko": [],
+   "name_ko": [
+    "창고 입력 포트"
+   ],
    "name_en": "Depot Loader",
    "name_zh": "仓库存货口",
    "w": 3,
@@ -3753,7 +3763,9 @@
   },
   {
    "id": "sp_hub_1",
-   "name_ko": [],
+   "name_ko": [
+    "프로토콜 코어"
+   ],
    "name_en": "Automation-Core",
    "name_zh": "协议核心",
    "w": 9,
@@ -3968,13 +3980,15 @@
    "ranges": [],
    "region_tags": [],
    "verified": {
-    "in_game": false,
-    "date": null
+    "in_game": true,
+    "date": "2026-12-18"
    }
   },
   {
    "id": "sp_sub_hub_1",
-   "name_ko": [],
+   "name_ko": [
+    "서브 코어"
+   ],
    "name_en": "Sub-PAC",
    "name_zh": "次级协议核心",
    "w": 9,
@@ -4189,8 +4203,8 @@
    "ranges": [],
    "region_tags": [],
    "verified": {
-    "in_game": false,
-    "date": null
+    "in_game": true,
+    "date": "2026-12-18"
    }
   },
   {

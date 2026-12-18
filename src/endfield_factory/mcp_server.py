@@ -18,7 +18,7 @@ import traceback
 from pathlib import Path
 
 SERVER_NAME = "endfield-factory"
-SERVER_VERSION = "0.2.0"
+SERVER_VERSION = "0.3.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 _S = {"type": "string"}
@@ -53,7 +53,8 @@ TOOLS = [
           "설비 포트 목록: 포트 칸, 면, 줄이 시작/끝나야 할 칸, 연결 여부. 좌표를 머리로 맞추지 말고 이것을 쓴다.",
           {"layout": _LAYOUT, "uid": {**_S, "description": "특정 설비만"}, "json": _B}, ["layout"]),
     _tool("route",
-          "두 끝점 사이 벨트·파이프 경로(A*). 끝점은 'uid:포트번호', 'x,y', 'edge'(외부). add=true 와 item 을 주면 layout 에 줄과 브릿지를 넣어 저장한다.",
+          "두 끝점 사이 벨트·파이프 경로(A*). 끝점은 'uid:포트번호', 'x,y', 'edge'(외부. 거점 배치의 벨트는 창고: 창고 입출력 라인에 붙일 "
+          "창고 출력/입력 포트 자리를 함께 고름). add=true 와 item 을 주면 layout 에 줄과 브릿지(와 창고 포트)를 넣어 저장한다.",
           {"layout": _LAYOUT, "from": {**_S, "description": "시작: uid:k | x,y | edge"},
            "to": {**_S, "description": "끝: uid:k | x,y | edge"},
            "lane": {"type": "string", "enum": ["belt", "pipe"]},

@@ -173,7 +173,8 @@ class TestPurifierNode(unittest.TestCase):
 
     def lay(self, rate=300):
         return {"region": "무릉", "base": "무릉성",
-                "machines": [{"uid": "I", "id": "udpipe_loader_1", "x": 10, "y": 10, "link": "정수 노드"},
+                "machines": [{"uid": "코어", "id": "sp_hub_1", "x": 70, "y": 70},
+                             {"uid": "I", "id": "udpipe_loader_1", "x": 10, "y": 10, "link": "정수 노드"},
                              {"uid": "O", "id": "udpipe_unloader_1", "x": 20, "y": 10, "link": "정수 노드"}],
                 "belts": [],
                 "pipes": [{"id": "in", "item": "오염수", "from": "external", "rate": rate, "path": [[8, 11], [9, 11]]},
@@ -239,7 +240,8 @@ class TestPurifierNode(unittest.TestCase):
     def test_in_base_conduit_pair(self):
         L = {"region": "무릉", "base": "무릉성",
              "machines": [{"uid": "I", "id": "udpipe_loader_1", "x": 10, "y": -5, "link": "청정수1"},   # 테두리 OK
-                          {"uid": "O", "id": "udpipe_unloader_2", "x": 60, "y": 10, "link": "청정수1"}],
+                          {"uid": "O", "id": "udpipe_unloader_2", "x": 60, "y": 10, "link": "청정수1"},
+                          {"uid": "코어", "id": "sp_hub_1", "x": 70, "y": 70}],
              "belts": [],
              "pipes": [{"id": "a", "item": "청정수", "from": "external", "rate": 100, "path": [[8, -4], [9, -4]]},
                        {"id": "b", "item": "청정수", "to": "external", "path": [[63, 11], [64, 11]]},
@@ -252,15 +254,63 @@ class TestPurifierNode(unittest.TestCase):
         self.assertAlmostEqual(rows["c"], 50)
         over = dict(L, pipes=[dict(L["pipes"][0], rate=120),
                               {"id": "d", "item": "청정수", "from": "external", "rate": 60, "path": [[8, -2], [9, -2]]}] + L["pipes"][1:])
-        over["machines"] = [dict(L["machines"][0], id="udpipe_loader_2"), L["machines"][1]]
+        over["machines"] = [dict(L["machines"][0], id="udpipe_loader_2"), L["machines"][1], L["machines"][2]]
         self.assertNotIn("암관 처리량", codes(run(over)))      # 입구 2·출구 2 → 240
-        over["machines"] = [dict(L["machines"][0], id="udpipe_loader_2"), dict(L["machines"][1], id="udpipe_unloader_1")]
+        over["machines"] = [dict(L["machines"][0], id="udpipe_loader_2"), dict(L["machines"][1], id="udpipe_unloader_1"),
+                            L["machines"][2]]
         over["pipes"] = over["pipes"][:3]
         self.assertIn("암관 처리량", codes(run(over)))         # 출구 1포트 → 120 < 180
         bad = dict(L, machines=L["machines"][:1])
         self.assertIn("암관 짝 없음", codes(run(bad)))
         nolink = dict(L, machines=[{**L["machines"][0], "link": None}, L["machines"][1]])
         self.assertIn("암관 짝 없음", codes(run(nolink)))
+
+
+class TestWarehouse(unittest.TestCase):
+    """창고·코어(재희 님 2026-12-18): 코어는 뺄 수 없음, 최종 생산품은 창고로, 창고 포트는 라인에 붙임, 프로토콜 저장함."""
+
+    def lay(self):
+        return {"region": "4번 협곡", "base": "valley4_refugee_shelter", "targets": {"페리움 조각": 30},
+                "machines": [{"uid": "코어", "id": "sp_sub_hub_1", "x": 20, "y": 20},
+                             {"uid": "U", "id": "unloader_1", "x": 4, "y": 0},
+                             {"uid": "F", "id": "furnance_1", "x": 4, "y": 4, "recipe": "정련로:페리움 광석>페리움 조각"},
+                             {"uid": "S", "id": "storager_1", "x": 4, "y": 10}],
+                "belts": [{"id": "a", "item": "페리움 광석", "rate": 30, "path": [[5, 1], [5, 2], [5, 3]]},
+                          {"id": "b", "item": "페리움 조각", "path": [[5, 7], [5, 8], [5, 9]]}],
+                "pipes": [], "poles": [{"x": 8, "y": 7}]}
+
+    def test_stash_and_ports(self):
+        res = run(self.lay())
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual(res["report"]["warehouse"], {"in_ppm": {"페리움 조각": 30.0}, "out_ppm": {"페리움 광석": 30.0}})
+        # 코어 입력 포트로도 창고에 넣을 수 있음(북쪽 입력 7개)
+        L = self.lay()
+        L["machines"] = [m for m in L["machines"] if m["uid"] != "S"]
+        L["machines"][0].update(x=1, y=10)
+        L["belts"][1]["path"] = [[5, 7], [5, 8], [5, 9]]
+        self.assertTrue(run(L)["ok"], run(L)["errors"])
+        # 저장함 전력 미연결(창고로 보내려면 전력 필요)
+        L = self.lay()
+        L["poles"] = []
+        self.assertIn("전력 미연결", codes(run(L)))
+        # 저장함에 여러 품목 → 경고
+        L = self.lay()
+        L["machines"].append({"uid": "U2", "id": "unloader_1", "x": 0, "y": 0})
+        L["belts"].append({"id": "c", "item": "오리지늄 광물", "rate": 5,
+                           "path": [[1, y] for y in range(1, 10)] + [[2, 9], [3, 9], [4, 9]]})
+        res = run(L)
+        self.assertIn("저장함 품목 여러 개", {w["code"] for w in res["warnings"]})
+
+    def test_stash_buffer_passthrough(self):
+        L = self.lay()
+        L["targets"] = {}
+        L["machines"].append({"uid": "S2", "id": "storager_1", "x": 10, "y": 10})
+        L["belts"].append({"id": "o", "item": "페리움 조각", "path": [[5, 13], [5, 14], [6, 14], [7, 14], [8, 14], [9, 14], [10, 14], [11, 14],
+                                                                    [11, 13], [11, 12], [11, 11], [11, 10], [11, 9]]})
+        res = run(L)
+        rows = {r["id"]: r["ppm"] for r in res["report"]["lines"]}
+        self.assertAlmostEqual(rows["o"], 30)            # 버퍼 저장함: 받은 만큼 내보냄
+        self.assertEqual(res["report"]["warehouse"]["in_ppm"], {"페리움 조각": 30.0})   # 두 번째 저장함이 창고로
 
 
 if __name__ == "__main__":

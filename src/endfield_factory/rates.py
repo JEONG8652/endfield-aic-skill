@@ -456,6 +456,10 @@ def render_text(res: dict) -> str:
             f"{'안정' if e == 'stable' else '산성'}({DISPERSER_GAS[e]} {fmt(DISPERSER_PPM)} PPM)" for e in res["env_zones"]))
     L.append("")
     L.append("상한 위반: " + ("; ".join(res["violations"]) if res["violations"] else "없음"))
+    L.append("")
+    L.append("창고: 최종 생산품은 창고로 넣는다(창고 입력 포트·코어 입력 포트·프로토콜 저장함). 같은 지역의 거점은 창고를 "
+             "공유하므로, 공정을 거점별로 나눠 중간품을 한 거점에서 창고에 넣고 다른 거점에서 꺼내 쓸 수 있다"
+             "(--supply = 창고에서 꺼내 쓰는 양).")
     return "\n".join(L) + "\n"
 
 
@@ -479,7 +483,7 @@ def main(argv=None) -> int:
     ap.add_argument("--region", default="무릉", choices=["무릉", "4번 협곡"])
     ap.add_argument("--target", "-t", action="append", help="'아이템=PPM' (여러 번)")
     ap.add_argument("--maximize", "-m", action="append", help="'아이템=가중치' 상한 안에서 최대화")
-    ap.add_argument("--supply", action="append", help="'아이템=PPM' 외부 공급(채집품 등)")
+    ap.add_argument("--supply", action="append", help="'아이템=PPM' 외부 공급(채집품, 다른 거점이 창고에 넣은 중간품 등)")
     ap.add_argument("--forbid", action="append", default=[], help="쓰지 않을 레시피 id 또는 설비 이름")
     ap.add_argument("--no-split-forge", action="store_true",
                     help="분화 명회로를 배치할 수 없을 때: 일반 명회로(영역당 식양 기체 24 PPM)로 계산. 기본은 분화 명회로(12 PPM)")
