@@ -82,6 +82,30 @@ class TestSolve(unittest.TestCase):
         self.assertLess(res["maximized"]["고용량 무릉 배터리"], 15.0)
         self.assertGreaterEqual(res["power_generated"] + 1e-6, res["power"])
 
+    def test_liquid_sikyang_not_extracted(self):
+        # 액화 식양·액화 중식양은 자연 채취 자원이 아님(재희 님 확인, 2026-12-18)
+        sup = R.raw_supply(RECIPES, REGIONS, "무릉")
+        self.assertNotIn("액화 식양", sup)
+        self.assertNotIn("액화 중식양", sup)
+
+    def test_regression_muleung_max(self):
+        # 명세 §3-7 무릉 최대 활용안. 무재고전송: 고운 오리지늄 가루 1500/시간 = 25 PPM 외부 공급.
+        # 분화 명회로, 전력은 외부(전력 수지 제외) 조건에서 배터리 16.25 = (600/2 + 25)/20.
+        kw = dict(supply_extra={"고운 오리지늄 가루": 25.0}, split_forge=True, power_balance=False)
+        res = solve({"작동 부품": 20, "중식양": 89.4, "고급 야침 주사약": 5},
+                    {"고용량 무릉 배터리": 1, "중식양": 0.1, "작동 부품": 0.1}, **kw)
+        self.assertEqual(res["status"], "optimal")
+        self.assertAlmostEqual(res["maximized"]["고용량 무릉 배터리"], 16.25, places=3)
+        self.assertAlmostEqual(raw(res, "적동 광석"), 600.0, places=3)
+        self.assertAlmostEqual(raw(res, "식양 기체"), 360.0, places=3)
+        self.assertAlmostEqual(raw(res, "오리지늄 광물"), 600.0, places=3)
+        self.assertEqual(res["violations"], [])
+        # 전력 자급이면 일부 배터리를 열에너지 뱅크에서 태워 그보다 적다
+        res2 = solve({"작동 부품": 20, "중식양": 89.4, "고급 야침 주사약": 5}, {"고용량 무릉 배터리": 1},
+                     supply_extra={"고운 오리지늄 가루": 25.0}, split_forge=True)
+        self.assertLess(res2["maximized"]["고용량 무릉 배터리"], 16.25)
+        self.assertGreaterEqual(res2["power_generated"] + 1e-6, res2["power"])
+
     def test_max_working_parts_copper_bound(self):
         res = solve({}, {"작동 부품": 1})
         self.assertAlmostEqual(res["maximized"]["작동 부품"], 30.0, places=4)

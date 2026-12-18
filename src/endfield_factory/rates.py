@@ -4,7 +4,10 @@
   변수   공정(레시피)마다 설비 대수 n ≥ 0 (연속). 채취 원자재마다 사용량 s ≥ 0.
   제약   모든 아이템의 생산 − 소모 + 채취 = 목표량 (부산물도 0 으로 맞춘다: 처리 안 된 부산물은 설비를 멈춘다)
          s ≤ 지역 채취 상한 (액체류는 상한 없음), 천화로 ≤ 16대, 정수 노드 ≤ 1개
-  목표   원자재 사용량 최소화(기본) 또는 지정 품목 최대화(--maximize)
+  목표   (a) -t 만 주면: 목표량을 맞추는 원자재 사용량 최소화
+         (b) -m 을 주면: 가용 원자재(지역 상한·외부 공급) 안에서 최대화 품목의 가중합을 최대로 한다.
+             -t 는 하한(최소 생산량)이 된다. 중간재는 등식 수지라 쌓이거나 모자라지 않는다.
+             남은 원자재와 병목(전부 사용한 원자재)을 함께 보고한다.
 
 원본 규칙 반영:
   * 회당 수량·시간 → 설비 1대 PPM. 확률 출력은 기댓값.
@@ -29,6 +32,7 @@ from . import data as D
 from . import lp
 
 EPS = 1e-7
+MAX_INT_ROUNDS = 12
 
 # 명/회/형 영역 1개(4중첩) 기본값. 원본 Notes '명회로 environment rules'.
 #   명·회: 4중첩 직선 벨트 = 변환율 100%, 5×5 영역에 벨트 5줄 × 30 = 150 PPM
@@ -199,7 +203,8 @@ def solve(recipes, regions, region, targets: dict, maximize: dict | None = None,
     maximize = maximize or {}
     fixed: dict = {}   # 정수화·환경 조성으로 생긴 추가 수요
     history = []
-    for it in range(6):
+    converged = False
+    for it in range(MAX_INT_ROUNDS):
         demand = dict(targets)
         for k, v in fixed.items():
             demand[k] = demand.get(k, 0.0) + v
@@ -209,10 +214,13 @@ def solve(recipes, regions, region, targets: dict, maximize: dict | None = None,
             return res
         new_fixed = _integer_extras(res, supply, power_balance)
         history.append({k: round(v, 4) for k, v in new_fixed.items()})
-        if all(abs(new_fixed.get(k, 0) - fixed.get(k, 0)) < 1e-6 for k in set(new_fixed) | set(fixed)):
+        if all(new_fixed.get(k, 0) <= fixed.get(k, 0) + 1e-6 for k in new_fixed):
+            converged = True
             break
-        fixed = new_fixed
-    res["fixed_extra"] = fixed
+        # 단조 증가(키별 최댓값)로만 갱신한다: 올림 대수가 진동해도 수렴하고, 추가 수요는 항상 충분하다.
+        fixed = {k: max(fixed.get(k, 0.0), new_fixed.get(k, 0.0)) for k in set(fixed) | set(new_fixed)}
+    res["fixed_extra"] = fixed   # 마지막으로 푼 LP 에 실제로 넣은 추가 수요
+    res["integer_converged"] = converged
     res["iterations"] = history
     res.update(_report(res, supply, region, targets, fixed))
     return res
@@ -266,9 +274,11 @@ def _solve_once(procs, supply, demand, maximize, use_scipy, power_balance=True):
         b_ub.append(mx)
     # 목표 함수
     c = [0.0] * n
+    # 최대화일 때 설비·원자재 비용은 동률 해소용으로만 아주 작게 둔다(최대화 가중치를 침범하지 않게).
+    w_mach = 0.01 if maximize else 1.0
     for j, p in enumerate(cand):
-        c[j] = 0.0001 if p.unit == "PPM" else 0.01 + 0.0001 * p.power
-    w_raw = 0.001 if maximize else 1.0
+        c[j] = w_mach * (0.0001 if p.unit == "PPM" else 0.01 + 0.0001 * p.power)
+    w_raw = 0.00001 if maximize else 1.0
     for j, it in enumerate(sup_items):
         c[nP + j] = 0.0 if it == POWER else w_raw * (0.01 if D.phase(it) == "liquid" else 1.0)
     for j, it in enumerate(max_items):
@@ -358,17 +368,27 @@ def _report(res, supply, region, targets, fixed) -> dict:
             item_flow.setdefault(k, [0.0, 0.0])[1] += v
         stages.append(st)
     raw = []
-    for it, used in sorted(res["raw"].items()):
+    # 사용하지 않은 원자재도 상한이 있으면 '남음'으로 보인다(가용 원자재를 다 썼는지 확인용).
+    raw_items = set(res["raw"]) | {k for k, s in supply.items() if s["limit"]}
+    for it in sorted(raw_items):
         if it == POWER:
             continue
+        used = res["raw"].get(it, 0.0)
         s = supply[it]
         lim = s["limit"]
         miners = math.ceil(used / s["rate"] - 1e-9) if s["rate"] else None
         mpower = (miners or 0) * s["power"]
         power += mpower
+        if lim is None:
+            status = "상한 없음"
+        elif used > lim + 1e-6:
+            status = "초과"
+        elif used >= lim - 1e-6:
+            status = "전부 사용"
+        else:
+            status = "남음"
         raw.append({"item": it, "used": used, "limit": lim, "machine": s["machine"], "machines": miners,
-                    "power": mpower,
-                    "status": "상한 없음" if lim is None else ("초과" if used > lim + 1e-6 else "정상")})
+                    "power": mpower, "left": None if lim is None else max(0.0, lim - used), "status": status})
     envs = sorted({st["env"] for st in stages if st["env"]})
     violations = [f"{r['item']} {r['used']:.2f}/{r['limit']:g} PPM 초과" for r in raw if r["status"] == "초과"]
     gen = BASE_POWER + sum(st.get("power_out", 0.0) for st in stages)
@@ -410,10 +430,19 @@ def render_text(res: dict) -> str:
         lanes = ", ".join(f"{k} {v}" for k, v in s["lanes"].items())
         env = f" [{'안정' if s['env'] == 'stable' else '산성'} 환경]" if s["env"] else ""
         L.append(f"| {s['machine']}{env} | {s['id']} | {cnt} | {ci} | {u} | {eff} | {ins} | {outs} | {lanes} | {fmt(s['power'])} |")
-    L += ["", "## 원자재·지역 채취 상한", "", "| 자원 | 사용 PPM | 상한 | 상태 | 채취 설비 | 대수 |", "| --- | --- | --- | --- | --- | --- |"]
+    L += ["", "## 원자재·지역 채취 상한", "", "| 자원 | 사용 PPM | 상한 | 남은 PPM | 상태 | 채취 설비 | 대수 |",
+          "| --- | --- | --- | --- | --- | --- | --- |"]
     for r in res["raw_usage"]:
         lim = "-" if r["limit"] is None else fmt(float(r["limit"]))
-        L.append(f"| {r['item']} | {fmt(r['used'])} | {lim} | {r['status']} | {r['machine']} | {r['machines'] or '-'} |")
+        left = "-" if r.get("left") is None else fmt(r["left"])
+        L.append(f"| {r['item']} | {fmt(r['used'])} | {lim} | {left} | {r['status']} | {r['machine']} | {r['machines'] or '-'} |")
+    if res.get("maximized"):
+        full = [r["item"] for r in res["raw_usage"] if r["status"] == "전부 사용"]
+        left = [f"{r['item']} {fmt(r['left'])}" for r in res["raw_usage"] if r["status"] == "남음" and r["used"] > EPS]
+        L.append("")
+        L.append("병목(전부 사용): " + (", ".join(full) or "없음 — 설비 상한·전력이 병목"))
+        if left:
+            L.append("남은 원자재(" + ", ".join(left) + " PPM)는 병목 자원 없이는 최대화 품목을 늘리는 데 쓸 수 없음")
     gen = res.get("power_generated", res["power_base"])
     L += ["", f"## 전력: 소비 {fmt(res['power'])} (정수 대수 기준) / 발전 {fmt(gen)} "
               f"(기본 {fmt(res['power_base'])} + 열에너지 뱅크 {fmt(gen - res['power_base'])}), "
