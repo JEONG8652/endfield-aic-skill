@@ -34,7 +34,7 @@
 
 ## data/regions.json  ← `tools/convert_md.py`가 생성
 ```
-{ "regions": { "무릉": {"extraction_ppm": {"식양 기체": {"ppm": 360, "machine": "기체 수집기", "notes": "...", "source_line": 21}, ...}},
+{ "regions": { "무릉": {"extraction_ppm": {"식양 기체": {"ppm": 340, "machine": "기체 수집기", "notes": "...", "source_line": 21}, ...}},
                "4번 협곡": {...} } }
 ```
 표에 없는 자원 = 0. 단, `unlimited` 목록의 액체류(양수기 채취 대상)는 **상한 없음**(2026-12-18 확인)으로 검사하지 않습니다.
