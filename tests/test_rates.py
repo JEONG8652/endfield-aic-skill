@@ -104,7 +104,7 @@ class TestSolve(unittest.TestCase):
         self.assertLessEqual(made, 16.25 + 1e-6)
         self.assertGreater(made, 15.5)
         self.assertTrue(14.0 < net < made, net)
-        self.assertAlmostEqual(raw(res, "식양 기체"), 360.0, places=3)
+        self.assertAlmostEqual(raw(res, "식양 기체"), 340.0, places=3)
         self.assertAlmostEqual(raw(res, "오리지늄 광물"), 600.0, places=3)
         self.assertGreaterEqual(res["power_generated"] + 1e-6, res["power"])
         self.assertEqual(res["violations"], [])

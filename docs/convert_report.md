@@ -1,6 +1,6 @@
 # convert_md.py 변환 보고
 
-- 원본: `source/endfieldrecipies.md` (sha256 `75b2b82ddf40`), `source/muleung_extraction_limits.md` (sha256 `29363a440269`)
+- 원본: `source/endfieldrecipies.md` (sha256 `75b2b82ddf40`), `source/muleung_extraction_limits.md` (sha256 `db1d2068862c`)
 - 원본 표 데이터 행: **368**, 변환 레코드: **368**, 누락: **0**, 원본에 없는 레코드: **0**
 - 자동 생성 역방향 레코드(전환기): **14** (원본 행 수와 별도)
 

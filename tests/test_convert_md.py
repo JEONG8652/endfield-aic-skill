@@ -73,7 +73,7 @@ class TestConvert(unittest.TestCase):
     def test_regions(self):
         _, regions, *_ = run()
         m = regions["무릉"]["extraction_ppm"]
-        self.assertEqual(m["식양 기체"]["ppm"], 360)
+        self.assertEqual(m["식양 기체"]["ppm"], 340)
         self.assertEqual(m["적동 광석"]["ppm"], 600)
         self.assertEqual(regions["4번 협곡"]["extraction_ppm"]["페리움 광석"]["ppm"], 1080)
         self.assertIn("청정수", regions["무릉"]["unlimited"])

@@ -4,7 +4,7 @@
   "game_version": "1.7",
   "generated_by": "tools/convert_md.py",
   "source": "source/muleung_extraction_limits.md",
-  "source_sha256": "29363a4402695f774644091be8ce81d902cb165214c8f3fd10c2a53ad0b5f823"
+  "source_sha256": "db1d2068862c2ca9c2a526b11daf7d7f1fcaf96305fe5629238ed2c4d3f6becc"
  },
  "regions": {
   "무릉": {
@@ -40,9 +40,9 @@
      "source_line": 20
     },
     "식양 기체": {
-     "ppm": 360.0,
+     "ppm": 340.0,
      "machine": "기체 수집기",
-     "notes": "파이프로 빼야 함",
+     "notes": "파이프로 빼야 함. 고농도 14곳 + 저농도(50%) 6곳 = 340 (재희 님 정정 2026-12-18, 이전 360)",
      "source_line": 21
     }
    },
