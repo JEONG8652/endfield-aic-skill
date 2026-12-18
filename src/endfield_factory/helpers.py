@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from .layout import Plan, Router
-from .validate import BRIDGES, DIRS, FACES, OPP, POLE, place, validate_layout
+from .validate import BRIDGES, PIPE_OVER, DIRS, FACES, OPP, POLE, place, validate_layout
 
 FACE_KO = {"N": "북", "E": "동", "S": "남", "W": "서"}
 
@@ -61,12 +61,14 @@ def _router(layout: dict, v, keep_free=()):
         cells |= set(ln["path"])
     W = area.get("w") or (max((c[0] for c in cells), default=0) + 3)
     H = area.get("h") or (max((c[1] for c in cells), default=0) + 3)
-    blocked = set()
+    blocked, pipe_over = set(), set()
     for p in v.placed.values():
         if p.m["id"] not in BRIDGES:
             blocked |= p.cells
+            if p.m["id"] in PIPE_OVER:
+                pipe_over |= p.cells
     blocked |= set(v.blocked)
-    r = Router(W, H, blocked)
+    r = Router(W, H, blocked, pipe_over)
     for ln in v.lines:
         pl = Plan(ln["id"], ln.get("item") or "", ln["lane"], "x", "x", 0.0, path=list(ln["path"]))
         r.commit(pl, pl.path, [])
@@ -76,6 +78,7 @@ def _router(layout: dict, v, keep_free=()):
             c = port["out_cell"]
             if c not in keep_free and c not in r.cells:
                 r.reserved[c] = "__port__"
+                r.reserved_lane[c] = port["lane"]
     return r, W, H
 
 

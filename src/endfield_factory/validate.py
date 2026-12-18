@@ -45,6 +45,8 @@ REGION_TAG = {"무릉": "武陵"}
 SPLITTERS = {"log_splitter", "pipe_splitter"}
 CONVERGERS = {"log_converger", "pipe_converger"}
 BRIDGES = {"log_connector", "pipe_connector"}
+# 파이프가 위로 지나갈 수 있는 벨트 물류 설비(분배기·합류기·브릿지·컨트롤 포트). 재희 님 확인 2026-12-18: "벨트 칸 전부 됨"
+PIPE_OVER = {"log_splitter", "log_converger", "log_connector", "log_admission"}
 ADMISSIONS = {"log_admission", "pipe_admission"}
 LOGISTIC_NODES = SPLITTERS | CONVERGERS | ADMISSIONS
 SPAWNERS = {"magic_spawner_1", "magic_spawner_2"}
@@ -278,6 +280,8 @@ class Validator:
                         self.err("막힌 칸", f"{lid}가 막힌 칸 {c}를 지납니다", lid)
                         break
                     holder = occ.get(c)
+                    if holder and lane == "pipe" and holder.m["id"] in PIPE_OVER:
+                        holder = None  # 파이프는 벨트 물류 설비 위를 지날 수 있다
                     if holder and holder.m["id"] not in BRIDGES:
                         extra = (" (파이프 분류기·합류기는 다리가 있어 벨트와도 겹칠 수 없음)"
                                  if holder.m["id"] in {"pipe_splitter", "pipe_converger"} else "")

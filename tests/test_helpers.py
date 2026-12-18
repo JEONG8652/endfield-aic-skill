@@ -90,6 +90,26 @@ class GuideTest(unittest.TestCase):
         self.assertIn("검증 통과", html)
         self.assertIn('data-k="l:페리움 조각2"', html)
 
+class TestPipeOverBelt(unittest.TestCase):
+    def test_route_pipe_through_belt_devices(self):
+        """파이프 경로는 벨트 물류 설비 칸과 벨트 브릿지 칸을 지날 수 있고, 벨트 경로는 못 지난다."""
+        L = {"region": "무릉", "area": {"w": 9, "h": 3},
+             "machines": [{"uid": f"S{y}", "id": "log_splitter", "x": 4, "y": y} for y in range(3)],
+             "belts": [], "pipes": [], "poles": []}
+        r = Hp.route(L, "0,1", "8,1", "pipe")
+        self.assertIn([4, 1], r["path"])
+        with self.assertRaises(Hp.HelperError):
+            Hp.route(L, "0,1", "8,1", "belt")
+        # 벨트 브릿지 칸 위를 지나는 파이프
+        L2 = {"region": "무릉", "area": {"w": 9, "h": 9}, "machines": [], "belts": [
+            {"id": "a", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1, "path": [[x, 4] for x in range(9)]},
+            {"id": "b", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1, "path": [[4, y] for y in range(9)]}],
+            "pipes": [], "poles": []}
+        L2["machines"].append({"uid": "B", "id": "log_connector", "x": 4, "y": 4})
+        r = Hp.route(L2, "4,0", "4,8", "pipe")
+        self.assertEqual(r["length"], 9)
+        self.assertEqual(r["bridges"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

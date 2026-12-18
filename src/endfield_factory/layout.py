@@ -426,9 +426,11 @@ def place_rows(rows, machines, gx, gy, top, side):
 # ---------------------------------------------------------------------------
 
 class Router:
-    def __init__(self, W, H, blocked):
+    def __init__(self, W, H, blocked, pipe_over=()):
         self.W, self.H = W, H
         self.blocked = set(blocked)
+        self.pipe_over = set(pipe_over)   # 파이프만 지날 수 있는 막힌 칸(벨트 물류 설비)
+        self.reserved_lane: dict = {}     # 칸 → 예약한 포트의 종류(다른 종류 줄은 지나갈 수 있음)
         self.cells: dict = {}      # 칸 → [(plan, index)]
         self.reserved: dict = {}   # 칸 → plan id (끝점 예약)
         self.hist: dict = {}       # 칸 → 경합 이력 가산(되풀이 충돌 회피)
@@ -453,21 +455,33 @@ class Router:
     def inside(self, c):
         return 0 <= c[0] < self.W and 0 <= c[1] < self.H
 
-    def free_for(self, c, plan):
-        if not self.inside(c) or c in self.blocked:
-            return False
+    def held(self, c, plan):
+        """다른 줄의 끝점 예약 칸인가(다른 종류 포트의 예약은 무시: 벨트와 파이프는 겹칠 수 있다)."""
         r = self.reserved.get(c)
-        if r is not None and r != plan.id:
+        return r is not None and r != plan.id and self.reserved_lane.get(c, plan.lane) == plan.lane
+
+    def is_blocked(self, c, plan):
+        return c in self.blocked and not (plan.lane == "pipe" and c in self.pipe_over)
+
+    def other_bridge(self, c, lane):
+        """칸 c 가 지나갈 수 없는 다른 종류의 브릿지 칸인가. 파이프는 벨트 칸 어디든 지날 수 있고(브릿지 포함),
+        벨트가 파이프 브릿지 칸을 지나는 것은 확인되지 않아 막는다."""
+        return lane == "belt" and len(self.others(c, lane)) >= 2
+
+    def free_for(self, c, plan):
+        if not self.inside(c) or self.is_blocked(c, plan) or self.held(c, plan):
             return False
-        # 벨트와 파이프는 같은 칸에 겹칠 수 있다. 다만 다른 종류의 브릿지 칸은 지나지 않는다.
-        return not self.users(c, plan.lane) and len(self.others(c, plan.lane)) < 2
+        # 벨트와 파이프는 같은 칸에 겹칠 수 있다. 벨트는 파이프 브릿지 칸을 지나지 않는다.
+        return not self.users(c, plan.lane) and not self.other_bridge(c, plan.lane)
 
     def crossable(self, c, d, plan):
         """칸 c 를 방향 d 로 곧게 지나며 기존 줄과 직각 교차(브릿지) 가능한가."""
-        if not self.inside(c) or c in self.blocked or c in self.reserved:
+        if not self.inside(c) or self.is_blocked(c, plan) or (c in self.reserved and self.reserved_lane.get(c, plan.lane) == plan.lane):
             return False
         users = self.users(c, plan.lane)
-        if len(users) != 1 or self.others(c, plan.lane):   # 브릿지 칸에는 다른 종류가 지날 수 없다
+        if len(users) != 1:
+            return False
+        if plan.lane == "pipe" and self.others(c, plan.lane):   # 파이프 브릿지 칸에 벨트가 지나는 것은 미확인 → 막음
             return False
         other, k = users[0]
         if k == 0 or k == len(other.path) - 1:
@@ -526,7 +540,7 @@ class Router:
         return None
 
     def soft_ok(self, c, plan):
-        if not self.inside(c) or c in self.blocked:
+        if not self.inside(c) or self.is_blocked(c, plan):
             return False
         r = self.reserved.get(c)
         return r is None or r == plan.id
@@ -537,12 +551,12 @@ class Router:
         br = set(bridges)
         for c in path:
             if c in br:
-                cand = self.others(c, plan.lane)          # 브릿지 칸을 지나는 다른 종류 줄
+                # 파이프 브릿지 칸을 지나는 벨트만 부딪침(파이프는 벨트 브릿지 위를 지날 수 있다)
+                cand = self.others(c, plan.lane) if plan.lane == "pipe" else []
             else:
                 cand = self.users(c, plan.lane)
-                ot = self.others(c, plan.lane)
-                if len(ot) >= 2:                           # 다른 종류의 브릿지 칸
-                    cand = cand + ot
+                if self.other_bridge(c, plan.lane):        # 벨트가 파이프 브릿지 칸을 지남
+                    cand = cand + self.others(c, plan.lane)
             for other, _ in cand:
                 if other is not plan and other not in hit:
                     hit.append(other)
