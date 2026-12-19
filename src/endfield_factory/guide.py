@@ -117,6 +117,7 @@ body{{margin:0;font-family:system-ui,sans-serif;display:flex;height:100vh;color:
 #list .t{{font-weight:600}} #list .b{{font-size:13px;margin:4px 0 0 22px;color:#444}}
 #list .b div{{margin:2px 0}}
 .st{{font-size:12px;color:#666}} .bad{{color:#c00}}
+.io{{font-size:13px;color:#222;margin:4px 0}} .io b{{display:inline-block;min-width:64px}}
 svg .el{{transition:opacity .15s}}
 svg.stepping .el{{opacity:.18}} svg.stepping .el.past{{opacity:.75}} svg.stepping .el.now{{opacity:1}}
 svg .el.now .hl{{stroke:#e00;stroke-width:3}}
@@ -165,6 +166,22 @@ go(-1);
 """
 
 
+def io_summary(v: V.Validator, res: dict) -> list:
+    """오른쪽 패널의 전체 입력·전체 출력(품목별 PPM).
+    입력 = 창고·코어 출력 포트에서 꺼내는 양과 외부 공급 + 자연채취 출구(표시 '자연채취'),
+    출력 = 창고 입력 포트·코어 입력 포트·프로토콜 저장함으로 넣는 양과 외부 반출."""
+    sc = res.get("score") or {}
+    flow = getattr(v, "flow", {})
+    natural: dict = {}
+    for p in getattr(v, "natural_out", []):
+        for ln in v.by_src.get(p.uid, []):
+            natural[ln["item"]] = natural.get(ln["item"], 0.0) + flow.get(ln["id"], 0.0)
+    ins = [f"{k} {V.fmt(x)}/분" for k, x in (sc.get("inputs_ppm") or {}).items() if x > 1e-9]
+    ins += [f"{k} {V.fmt(x)}/분(자연채취)" for k, x in sorted(natural.items()) if x > 1e-9]
+    outs = [f"{k} {V.fmt(x)}/분" for k, x in (sc.get("outputs_ppm") or {}).items() if x > 1e-9]
+    return [("전체 입력", ", ".join(ins) or "없음"), ("전체 출력", ", ".join(outs) or "없음")]
+
+
 def guide_html(layout: dict, title: str | None = None) -> str:
     res = V.validate_layout(layout)
     v = res.pop("_validator")
@@ -173,9 +190,7 @@ def guide_html(layout: dict, title: str | None = None) -> str:
         status = "검증 통과"
     else:
         status = f'<span class="bad">검증 실패: 오류 {len(res["errors"])}건 — 이 배치는 그대로 지으면 안 됩니다</span>'
-    sc = res.get("score") or {}
-    if sc.get("outputs_ppm"):
-        status += " · 창고로: " + ", ".join(f"{k} {V.fmt(x)}/분" for k, x in sc["outputs_ppm"].items())
+    status += "".join(f'<div class="io"><b>{k}</b> {R.esc(t)}</div>' for k, t in io_summary(v, res))
     st = steps(v)
     key = hashlib.md5(json.dumps(layout, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:10]
     data = json.dumps(st, ensure_ascii=False).replace("</", "<\\/")
