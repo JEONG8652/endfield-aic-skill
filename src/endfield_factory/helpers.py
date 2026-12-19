@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 from .layout import Plan, Router
-from .validate import BRIDGES, PIPE_OVER, DIRS, FACES, OPP, POLE, WH_IN, WH_OUT, place, validate_layout
+from .validate import BELT_UNDER, BRIDGES, PIPE_OVER, DIRS, FACES, OPP, POLE, WH_IN, WH_OUT, place, validate_layout
 
 FACE_KO = {"N": "북", "E": "동", "S": "남", "W": "서"}
 
@@ -119,19 +119,21 @@ def _router(layout: dict, v, keep_free=()):
     for ln in v.lines:
         cells |= set(ln["path"])
     W, H = _dims(layout, v, cells)
-    blocked, pipe_over = set(), set()
+    blocked, pipe_over, belt_under = set(), set(), set()
     for p in v.placed.values():
         if p.m["id"] not in BRIDGES:
             blocked |= p.cells
             if p.m["id"] in PIPE_OVER:
                 pipe_over |= p.cells
+            if p.m["id"] in BELT_UNDER:
+                belt_under |= p.cells
     blocked |= set(v.blocked)
     ring = v.ring if v.base else 0
     if v.base:   # 거점: 벨트·파이프는 경계 밖 테두리까지 갈 수 있다
         bw, bh = v.base["size"]["w"], v.base["size"]["h"]
-        r = Router(bw + 2 * ring, bh + 2 * ring, blocked, pipe_over, -ring, -ring)
+        r = Router(bw + 2 * ring, bh + 2 * ring, blocked, pipe_over, -ring, -ring, belt_under, (0, 0, bw, bh))
     else:
-        r = Router(W, H, blocked, pipe_over)
+        r = Router(W, H, blocked, pipe_over, belt_under=belt_under)
     for ln in v.lines:
         pl = Plan(ln["id"], ln.get("item") or "", ln["lane"], "x", "x", 0.0, path=list(ln["path"]))
         r.commit(pl, pl.path, [])
@@ -349,6 +351,103 @@ def poles(layout: dict) -> list[dict]:
     return out
 
 
+def _area(layout, v):
+    """분배·끼우기에 쓸 영역: layout 의 area, 없으면 거점 부지 크기."""
+    if layout.get("area"):
+        return
+    if v.base:
+        layout["area"] = {"w": v.base["size"]["w"], "h": v.base["size"]["h"]}
+    else:
+        raise HelperError("layout 에 area(w, h)가 필요합니다")
+
+
+def split(layout: dict, src: str, targets: list[str], item: str | None = None, total: float | None = None) -> dict:
+    """src 출력 포트('uid:k')의 흐름을 targets('uid:k=PPM', 나머지를 받을 곳 하나는 'uid:k')로 나눈다.
+    분류기 사슬과 컨트롤 포트를 놓고 배선한다(재희 님 2026-12-19 예: 자연채취 120 → 6 · 54 · 나머지 60).
+    src 에서 나가던 줄과 targets 로 들어오던 줄은 지우고 다시 깐다. 몫을 모두 적으면(나머지 없음) 마지막 갈래도 컨트롤 포트."""
+    from . import layout as L
+    v = _validator(layout)
+    try:
+        su, sk = src.rsplit(":", 1)
+        sp = v.placed[su]
+        sport = sp.ports[int(sk)]
+    except (ValueError, KeyError, IndexError):
+        raise HelperError(f"출발 포트를 찾을 수 없습니다: {src}")
+    if sport["dir"] != "output":
+        raise HelperError(f"{src}는 출력 포트가 아닙니다")
+    lane = sport["lane"]
+    ends, rest = [], None
+    for t in targets:
+        end, _, r = t.partition("=")
+        try:
+            tu, tk = end.rsplit(":", 1)
+            q = v.placed[tu]
+            port = q.ports[int(tk)]
+        except (ValueError, KeyError, IndexError):
+            raise HelperError(f"받는 포트를 찾을 수 없습니다: {end}")
+        if port["dir"] != "input" or port["lane"] != lane:
+            raise HelperError(f"{end}는 {'벨트' if lane == 'belt' else '파이프'} 입력 포트가 아닙니다")
+        e = {"end": end, "cell": tuple(port["out_cell"]), "rate": float(r) if r else None, "id": None}
+        if e["rate"] is None:
+            if rest is not None:
+                raise HelperError("나머지를 받을 곳('=PPM' 없음)은 하나만 적을 수 있습니다")
+            rest = e
+        else:
+            ends.append(e)
+    old = [ln for ln in v.lines if (isinstance(ln.get("src"), tuple) and (ln["src"][0].uid, ln["src"][1]) == (su, int(sk)))
+           or (isinstance(ln.get("dst"), tuple) and f"{ln['dst'][0].uid}:{ln['dst'][1]}" in {e["end"] for e in ends + [rest] if e})]
+    if item is None:
+        items = {ln["item"] for ln in old if ln.get("item")}
+        if len(items) != 1:
+            raise HelperError("품목을 정할 수 없습니다. --item 을 주세요")
+        item = items.pop()
+    if total is None:
+        rates = [ln["spec"].get("rate") for ln in old if isinstance(ln.get("src"), tuple) and ln["src"][0].uid == su
+                 and ln["spec"].get("rate") is not None]
+        total = float(rates[0]) if rates else None
+    kind = "belts" if lane == "belt" else "pipes"
+    gone = {ln["id"] for ln in old}
+    for k in ("belts", "pipes"):
+        layout[k] = [ln for ln in layout.get(k, []) if ln.get("id") not in gone]
+    _area(layout, v)
+    n = 1 + sum(1 for m in layout.get("machines", []) if str(m.get("uid", "")).startswith("분배"))
+    all_ends = ends + ([rest] if rest else [])
+    for i, e in enumerate(all_ends):
+        e["id"] = f"{item}분배{n}-{i + 1}"
+    machines = v.machines
+    try:
+        L.build_split(layout, machines, src, item, all_ends, 0, (f"분배{n}", f"조절{n}"), sys.modules[__name__],
+                      total=total, limit_last=rest is None, lane=lane)
+    except L.LayoutError as e:
+        raise HelperError(str(e))
+    return {"item": item, "lane": lane, "removed": sorted(gone), "kind": kind,
+            "added": [m["uid"] for m in layout["machines"] if str(m["uid"]).startswith((f"분배{n}-", f"조절{n}-"))]}
+
+
+def insert(layout: dict, line_id: str, rate: float, near: str = "end") -> dict:
+    """줄 line_id 의 직선 칸에 컨트롤 포트(통과 속도 rate)를 끼운다. 받는 쪽 끝(near=end) 또는 보내는 쪽 끝(start)에 가까운 칸부터."""
+    from . import layout as L
+    v = _validator(layout)
+    for kind in ("belts", "pipes"):
+        ln = next((x for x in layout.get(kind, []) if x.get("id") == line_id), None)
+        if ln is not None:
+            break
+    else:
+        raise HelperError(f"줄 {line_id}가 없습니다")
+    _area(layout, v)
+    mid = "log_admission" if kind == "belts" else "pipe_admission"
+    n = 1 + sum(1 for m in layout.get("machines", []) if m["id"] in ("log_admission", "pipe_admission"))
+    uid = f"조절{n}"
+    while any(m.get("uid") == uid for m in layout["machines"]):
+        n += 1
+        uid = f"조절{n}"
+    try:
+        L.insert_admission(layout, v.machines, ln, rate, mid, uid, near)
+    except L.LayoutError as e:
+        raise HelperError(str(e))
+    return {"uid": uid, "id": mid, "line": line_id, "tail": f"{line_id}~"}
+
+
 def _save(layout, path_in: Path, out: Path | None):
     dst = out or path_in
     dst.write_text(json.dumps(layout, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -425,4 +524,43 @@ def main_poles(argv=None) -> int:
     if a.add:
         layout.setdefault("poles", []).extend({"x": p["x"], "y": p["y"]} for p in got)
         print(f"추가 → {_save(layout, a.layout, a.out)}")
+    return 0
+
+
+def main_split(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="efcli split", description="출력 포트 하나의 흐름을 분류기·컨트롤 포트로 나눠 배선")
+    ap.add_argument("layout", type=Path)
+    ap.add_argument("--from", dest="src", required=True, help="출력 포트 uid:k (예: 자연채취1:0)")
+    ap.add_argument("--to", dest="dst", action="append", required=True,
+                    help="받는 포트 'uid:k=PPM'(몫) 또는 'uid:k'(나머지, 하나만). 여러 번")
+    ap.add_argument("--item")
+    ap.add_argument("--total", type=float, help="보내는 쪽 줄의 rate(자연채취·창고. 생략하면 기존 줄 값)")
+    ap.add_argument("-o", "--out", type=Path)
+    a = ap.parse_args(argv)
+    layout = json.loads(a.layout.read_text(encoding="utf-8"))
+    try:
+        r = split(layout, a.src, a.dst, a.item, a.total)
+    except HelperError as e:
+        print(f"실패: {e}", file=sys.stderr)
+        return 1
+    print(f"분배 → {_save(layout, a.layout, a.out)}: {r['item']} 지운 줄 {', '.join(r['removed']) or '없음'}, "
+          f"놓은 설비 {', '.join(r['added']) or '없음'}")
+    return 0
+
+
+def main_insert(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="efcli insert", description="줄의 직선 칸에 컨트롤 포트(통과 속도) 끼우기")
+    ap.add_argument("layout", type=Path)
+    ap.add_argument("--line", required=True, help="줄 id")
+    ap.add_argument("--rate", type=float, required=True, help="통과 속도 PPM")
+    ap.add_argument("--near", choices=["end", "start"], default="end", help="받는 쪽(end, 기본) / 보내는 쪽 끝 가까이")
+    ap.add_argument("-o", "--out", type=Path)
+    a = ap.parse_args(argv)
+    layout = json.loads(a.layout.read_text(encoding="utf-8"))
+    try:
+        r = insert(layout, a.line, a.rate, a.near)
+    except HelperError as e:
+        print(f"실패: {e}", file=sys.stderr)
+        return 1
+    print(f"끼움 → {_save(layout, a.layout, a.out)}: {r['uid']}({r['id']}, {a.rate:g} PPM), 줄 {r['line']} → {r['uid']} → {r['tail']}")
     return 0

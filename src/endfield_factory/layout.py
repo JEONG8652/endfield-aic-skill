@@ -41,6 +41,7 @@ from itertools import product
 from pathlib import Path
 
 from . import data as D
+from . import validate as V
 from .validate import (BELT_PPM, BRIDGES, BUS_SEG, BUS_SRC, DIRS, FACES, OPP, PIPE_PPM, POLE, UPKEEP_GROUP, WH_IN, WH_OUT,
                        has_upkeep_port, load_machines, place, upkeep_key, validate_layout)
 
@@ -426,8 +427,10 @@ def place_rows(rows, machines, gx, gy, top, side):
 # ---------------------------------------------------------------------------
 
 class Router:
-    def __init__(self, W, H, blocked, pipe_over=(), x0=0, y0=0):
+    def __init__(self, W, H, blocked, pipe_over=(), x0=0, y0=0, belt_under=(), belt_box=None):
         self.W, self.H = W, H
+        self.belt_under = set(belt_under)  # 벨트만 지날 수 있는 막힌 칸(파이프 컨트롤 포트: 다리 없음)
+        self.belt_box = belt_box           # 벨트가 갈 수 있는 사각형 (x0, y0, x1, y1): 거점 부지(테두리 제외)
         self.x0, self.y0 = x0, y0         # 격자 왼쪽 위(거점 테두리를 쓰면 음수)
         self.blocked = set(blocked)
         self.pipe_over = set(pipe_over)   # 파이프만 지날 수 있는 막힌 칸(벨트 물류 설비)
@@ -462,7 +465,11 @@ class Router:
         return r is not None and r != plan.id and self.reserved_lane.get(c, plan.lane) == plan.lane
 
     def is_blocked(self, c, plan):
-        return c in self.blocked and not (plan.lane == "pipe" and c in self.pipe_over)
+        if plan.lane == "belt" and self.belt_box and not (self.belt_box[0] <= c[0] < self.belt_box[2]
+                                                         and self.belt_box[1] <= c[1] < self.belt_box[3]):
+            return True     # 벨트는 거점 부지 밖(테두리)으로 못 나간다(재희 님 2026-12-19)
+        return c in self.blocked and not ((plan.lane == "pipe" and c in self.pipe_over)
+                                          or (plan.lane == "belt" and c in self.belt_under))
 
     def other_bridge(self, c, lane):
         """칸 c 가 지나갈 수 없는 다른 종류의 브릿지 칸인가. 파이프는 벨트 칸 어디든 지날 수 있고(브릿지 포함),
@@ -773,14 +780,15 @@ def place_poles(insts, placed, router, machines, recipes, W, H):
 # ---------------------------------------------------------------------------
 
 def layout_unit(insts, plans, machines, recipes, region, gx, gy, area=None, n_candidates=None, time_cap=300.0,
-                ext_faces=None, port_row=None, port_xmax=None):
+                ext_faces=None, port_row=None, port_xmax=None, side=1):
     """단계 배정(ASAP/ALAP) × 단계 안 순서 후보를 실제로 배선해 보고 가장 나은 것을 고른다.
     비용 = 브릿지 6 + 벨트·파이프 칸 수 + 면적 0.05.
     후보 수는 줄 수에 따라 정한다(같은 입력이면 같은 결과). 큰 배치는 후보 하나에 몇 초씩 걸려 줄을 줄인다.
     time_cap 은 비정상적으로 오래 걸릴 때만 끊는 안전장치."""
     if n_candidates is None:
         n_candidates = max(6, min(40, 600 // max(1, len(plans))))
-    top, side = (2 if port_row is None else port_row + 3), 1
+    # 거점: 창고 포트와 설비 사이에 3칸(창고 출력 줄 직선 칸에 아이템 컨트롤 포트를 끼울 자리, 재희 님 2026-12-19)
+    top = 2 if port_row is None else port_row + 4
     blocked = set()
     for b in (area or {}).get("blocked", []):
         blocked |= {(x, y) for x in range(b["x"], b["x"] + b.get("w", 1)) for y in range(b["y"], b["y"] + b.get("h", 1))}
@@ -875,6 +883,12 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
     if ext_faces and g > 1:
         ext_faces = {"N"} & ext_faces   # 한 줄로 복제하므로 북쪽만(서쪽은 첫 단위만 닿음)
     port_row = port_xmax = None
+    side = 1
+    reg = regions.get(region) or {}
+    gas = {it for it, x in reg.get("extraction_ppm", {}).items() if "기체 수집기" in (x.get("machine") or "")}
+    natural = gas | set(reg.get("unlimited", []))
+    if base and any(it["item"] in natural for i in insts for it in recipes[i.recipe]["inputs"]):
+        side = 4    # 자연채취 암관 출구(3×3)가 서쪽 끝 설비 옆에도 들어갈 자리
     if base:
         # 창고 포트 줄: 4번 협곡은 테두리 라인 바로 안쪽(y = 0), 무릉은 북쪽에 라인(핵심 장치 + 기초 장치, 높이 4)을 깔고 그 아래(y = 4)
         wl = base.get("warehouse_line") or {}
@@ -892,7 +906,7 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
             plans = wiring(insts, machines)
             unit_area = None if (area and g > 1) else area
             unit = layout_unit(insts, plans, machines, recipes, region, gx, gy, unit_area, ext_faces=ext_faces,
-                               port_row=port_row, port_xmax=port_xmax)
+                               port_row=port_row, port_xmax=port_xmax, side=side)
         except LayoutError as e:
             last_err = e
             continue
@@ -912,10 +926,7 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
             lay["base"] = base["id"]
             lay["area"] = {"w": area["w"], "h": area["h"], "blocked": area.get("blocked", [])}
             try:
-                reg = regions.get(region) or {}
-                natural = {it for it, x in reg.get("extraction_ppm", {}).items() if "기체 수집기" in (x.get("machine") or "")} \
-                    | set(reg.get("unlimited", []))
-                attach_warehouse(lay, base, machines, port_row, natural)
+                attach_warehouse(lay, base, machines, port_row, natural, gas)
             except LayoutError as e:
                 last_err = e
                 continue
@@ -965,43 +976,292 @@ def _occupied(lay: dict, machines: dict, skip=None, fronts: bool = True) -> set:
     return occ
 
 
-def attach_natural(lay: dict, machines: dict, port_row: int, natural: set) -> None:
-    """자연채취 자원(기체 등)의 외부 파이프를 부지 안 암관 출구(짝 없음)로 바꾼다(재희 님 2026-12-19).
-    출구의 출력 포트 바깥 칸이 줄 위의 칸이 되도록, 받는 설비에 가장 가까운 빈 자리를 고르고 앞쪽 줄은 지운다."""
-    mid = "udpipe_unloader_1"
+NAT_OUT, NAT_SPLIT, NAT_ADM = "udpipe_unloader_1", "pipe_splitter", "pipe_admission"
+
+
+def attach_natural(lay: dict, machines: dict, port_row: int, natural: set, gas: set = frozenset(),
+                   veins: dict | None = None) -> None:
+    """자연채취 자원의 외부 파이프를 부지 안 암관 출구(짝 없음)로 바꾼다(재희 님 2026-12-19).
+    출구는 최소로: 같은 품목 파이프를 120 PPM 안으로 묶고(액체는 설비 4대까지) 묶음마다 출구 1개.
+    묶음은 출구 → 분류기 사슬 → 컨트롤 포트(통과 속도 = 그 설비 몫) → 설비로 나눈다(마지막 설비는 나머지 전부).
+    분류기는 막힌 줄의 남는 몫을 나머지 줄로 보내므로(검증기의 물 채우기) 각 설비가 정확히 제 몫을 받는다.
+    묶음 배선에 실패하면 그 묶음만 줄마다 출구 1개로 되돌린다.
+    veins(거점 natural_gas: 고농도·저농도 지점 수)가 있으면 기체 합계가 지점 합을 넘을 때 실패로 알리고,
+    묶음마다 출구가 흘리려는 양(그 묶음 이상으로 모은 지점 합)을 구해 그보다 적으면 모든 갈래를 컨트롤 포트로 막는다."""
+    from . import helpers as Hp
+    v = Hp._validator(lay)
+    dst = {ln["id"]: ln.get("dst") for ln in v.lines}
+    cand = [ln for ln in lay.get("pipes", []) if ln.get("from") == "external" and ln["item"] in natural]
+    n = [0]
+    by_item: dict = {}
+    for ln in cand:
+        by_item.setdefault(ln["item"], []).append(ln)
+    for item, lns in by_item.items():
+        cap_n = 99 if item in gas else 4
+        pts = (veins or {}).get(item) if (item in gas and veins is not None) else None
+        if item in gas and veins is not None:
+            hi, lo = int((pts or {}).get("high", 0)), int((pts or {}).get("low", 0))
+            tot = sum(float(x.get("rate", PIPE_PPM)) for x in lns)
+            if tot > V.GAS_HIGH_PPM * hi + V.GAS_LOW_PPM * lo + 1e-9:
+                raise LayoutError(f"{item}: 거점 채취 지점(고농도 {hi}곳, 저농도 {lo}곳 = "
+                                  f"{V.GAS_HIGH_PPM * hi + V.GAS_LOW_PPM * lo:g} PPM)보다 많이 씁니다(합계 {tot:g} PPM)")
+        bins: list = []
+        for ln in sorted(lns, key=lambda x: (-float(x.get("rate", PIPE_PPM)), x["id"])):
+            r = float(ln.get("rate", PIPE_PPM))
+            for b in bins:
+                if b["ppm"] + r <= PIPE_PPM + 1e-9 and len(b["lines"]) < cap_n:
+                    b["lines"].append(ln)
+                    b["ppm"] += r
+                    break
+            else:
+                bins.append({"lines": [ln], "ppm": r})
+        if pts is not None:
+            for b in bins:
+                sup = V.gas_supply(b["ppm"], hi, lo)
+                b["cap"] = min(sup, PIPE_PPM) if sup is not None else PIPE_PPM
+        bins = [b for b in bins if b["lines"]]
+        for b in bins:
+            # 파이프는 최대 유량으로 흘리려 하므로(재희 님 2026-12-19) 묶음 최대보다 적게 쓰면 마지막 갈래도 컨트롤 포트로 막는다
+            b["limit"] = b["ppm"] < b.get("cap", PIPE_PPM) - 1e-9
+            ok = (len(b["lines"]) > 1 or b["limit"]) and all(isinstance(dst.get(ln["id"]), tuple) for ln in b["lines"])
+            if ok:
+                done = False
+                # 놓는 방식 여러 가지를 해 보고 파이프 칸 + 6×브릿지 + 감싸는 면적이 가장 적은 것을 쓴다
+                snap, best = _snap(lay), None
+                for open_area, by_x in ((0, True), (0, False), (1, True), (1, False), (2, True), (2, False)):
+                    k0 = n[0]
+                    try:
+                        _natural_chain(lay, machines, port_row, item, b, dst, n, Hp, open_area, by_x)
+                        cells = _occupied(lay, machines, fronts=False)
+                        xs, ys = [c[0] for c in cells], [c[1] for c in cells]
+                        cost = (sum(len(x["path"]) for x in lay["pipes"])
+                                + 6 * sum(1 for m in lay["machines"] if m["id"] in BRIDGES)
+                                + (max(xs) - min(xs) + 1) * (max(ys) - min(ys) + 1))
+                        if best is None or cost < best[0]:
+                            best = (cost, _snap(lay), n[0])
+                    except (LayoutError, Hp.HelperError):
+                        pass
+                    _restore(lay, snap)
+                    n[0] = k0
+                if best is not None:
+                    _restore(lay, best[1])
+                    n[0] = best[2]
+                    continue
+            for ln in b["lines"]:
+                ln = next(x for x in lay["pipes"] if x["id"] == ln["id"])
+                _natural_one(lay, machines, port_row, ln, n)
+                r = float(ln.get("rate", PIPE_PPM))
+                cap = PIPE_PPM
+                if item in gas and veins is not None:
+                    sup = V.gas_supply(r, hi, lo)
+                    cap = min(sup, PIPE_PPM) if sup is not None else PIPE_PPM
+                if r < cap - 1e-9:      # 출구가 더 흘리려 하면 줄에 컨트롤 포트를 끼운다
+                    insert_admission(lay, machines, ln, r, NAT_ADM, f"자연조절{n[0]}")
+
+
+def _free_spots(lay, machines, mid, target, port_row, need_free=1, avoid=frozenset(), limit=20):
+    """target 칸 가까이, 부지 안(y ≥ port_row)에서 설비 mid 를 놓을 자리 후보(가까운 순 limit 개).
+    입력 포트 앞 칸과 출력 포트 앞 칸 need_free 개가 비어야 한다."""
     m = machines[mid]
     W, H = lay["area"]["w"], lay["area"]["h"]
-    n = 0
-    for ln in lay.get("pipes", []):
-        if ln.get("from") != "external" or ln["item"] not in natural:
-            continue
-        occ = _occupied(lay, machines, skip=ln)
-        path = [tuple(c) for c in ln["path"]]
-        done = False
-        for k in range(len(path) - 1, -1, -1):
-            rest = set(path[k:])
-            for rot in (0, 90, 180, 270):
-                p0 = place("o", m, {"x": 0, "y": 0, "rot": rot})
-                ox, oy = p0.ports[0]["out_cell"]
-                x, y = path[k][0] - ox, path[k][1] - oy
+    occ = _occupied(lay, machines) | set(avoid)
+    found = []
+    R = 14
+    for rot in (0, 90, 180, 270):
+        p0 = place("o", m, {"x": 0, "y": 0, "rot": rot})
+        for dx in range(-R, R + 1):
+            for dy in range(-R, R + 1):
+                x, y = target[0] + dx - m["w"] // 2, target[1] + dy - m["h"] // 2
                 p = place("o", m, {"x": x, "y": y, "rot": rot})
-                if any(not (0 <= c[0] < W and port_row <= c[1] < H) for c in p.cells) or p.cells & (occ | rest):
+                if any(not (0 <= c[0] < W and port_row <= c[1] < H) for c in p.cells) or p.cells & occ:
                     continue
-                n += 1
-                lay["machines"].append({"uid": f"자연채취{n}", "id": mid, "x": x, "y": y, "rot": rot})
-                ln["path"] = [list(c) for c in path[k:]]
-                ln.pop("from")
+                fronts = [tuple(q["out_cell"]) for q in p.ports]
+                if any(f in occ or not (0 <= f[0] < W and port_row <= f[1] < H) for f in fronts[:1] if p.ports[0]["dir"] == "input"):
+                    continue
+                outs = [tuple(q["out_cell"]) for q in p.ports if q["dir"] == "output"]
+                if sum(1 for f in outs if f not in occ and 0 <= f[0] < W and port_row <= f[1] < H) < need_free:
+                    continue
+                cx, cy = x + p.w / 2, y + p.h / 2
+                d = abs(cx - target[0]) + abs(cy - target[1])
+                found.append((d, x, y, rot))
+    found.sort()
+    return [{"x": x, "y": y, "rot": rot} for _, x, y, rot in found[:limit]]
+
+
+def _snap(lay):
+    return json.loads(json.dumps(lay, ensure_ascii=False))
+
+
+def _restore(lay, snap):
+    """되돌리기: 부르는 쪽이 쥔 목록(lay["machines"] 등)은 그대로 두고 내용만 바꾼다."""
+    for k in list(lay):
+        if k not in snap:
+            del lay[k]
+    for k, v in snap.items():
+        if isinstance(v, list) and isinstance(lay.get(k), list):
+            lay[k][:] = v
+        else:
+            lay[k] = v
+
+
+SPLIT_KIT = {"pipe": ("pipe_splitter", "pipe_admission"), "belt": ("log_splitter", "log_admission")}
+
+
+def build_split(lay, machines, src, item, ends, port_row, names, Hp, total=None, limit_last=False, lane="pipe",
+                y_min=None):
+    """src 포트('uid:k')에서 ends 로 나눈다: src → (분류기 → 컨트롤 포트 → 설비) × (k-1) → 마지막 설비.
+    ends: [{"id": 줄 id, "end": "uid:k", "cell": 부품을 놓을 기준 칸, "rate": 몫 PPM 또는 None(나머지)}], 나머지는 맨 뒤.
+    limit_last 면 마지막 갈래도 컨트롤 포트로 막는다(보내는 쪽이 최대보다 적게 흘릴 때).
+    컨트롤 포트는 먼저 분류기 → 설비 줄을 깔고 그 줄의 받는 쪽 끝 가까운 직선 칸에 끼운다(재희 님 2026-12-19: 줄 중간 어디든,
+    앞뒤 끝이면 보기 좋음). 끼울 칸이 없으면 컨트롤 포트를 따로 놓고 잇는다.
+    부품은 가까운 자리 후보를 차례로 놓아 보고 실제로 줄이 (영역 안으로) 이어지는 첫 자리를 쓴다(앞 부품은 되짚지 않음)."""
+    split_id, adm_id = SPLIT_KIT[lane]
+    kind = "pipes" if lane == "pipe" else "belts"
+    s_pre, a_pre = names
+    W, H = lay["area"]["w"], lay["area"]["h"]
+    y0 = port_row if y_min is None else y_min
+
+    def inside(c):
+        return 0 <= c[0] < W and y0 <= c[1] < H
+
+    def link(src_, dst_, lid, rate=None):
+        res = Hp.route(lay, src_, dst_, lane)
+        if not all(inside(c) for c in res["path"] + res["bridges"]):
+            raise Hp.HelperError("영역 밖으로 도는 길")
+        Hp.add_route(lay, res, item, lid)
+        if rate is not None:
+            lay[kind][-1]["rate"] = rate
+        return lay[kind][-1]
+
+    def outputs(uid):
+        v = Hp._validator(lay)
+        p = v.placed[uid]
+        used = {(ln["src"][0].uid, ln["src"][1]) for ln in v.lines if isinstance(ln.get("src"), tuple)}
+        return [k for k, q in enumerate(p.ports) if q["dir"] == "output" and (uid, k) not in used]
+
+    def attempt(spots, body):
+        for spot in spots:
+            snap = _snap(lay)
+            try:
+                return body(spot)
+            except (LayoutError, Hp.HelperError):
+                _restore(lay, snap)
+        raise LayoutError(f"{item}: 분배 배선 실패")
+
+    def limited(src_, e, a_uid, rate):
+        """src_ → (컨트롤 포트 rate) → e["end"]. 줄에 끼우기 먼저, 안 되면 따로 놓기."""
+        snap = _snap(lay)
+        try:
+            ln = link(src_, e["end"], e["id"], rate)
+            insert_admission(lay, machines, ln, e["rate"], adm_id, a_uid)
+            return
+        except (LayoutError, Hp.HelperError):
+            _restore(lay, snap)
+
+        def put(sp):
+            lay["machines"].append({"uid": a_uid, "id": adm_id, "rate": e["rate"], **sp})
+            link(src_, f"{a_uid}:0", f"{e['id']}~in", rate)
+            link(f"{a_uid}:1", e["end"], e["id"])
+        attempt(_free_spots(lay, machines, adm_id, e["cell"], port_row, limit=30), put)
+
+    prev = src
+    for i, e in enumerate(ends):
+        rate = total if i == 0 else None
+        a_uid = f"{a_pre}-{i + 1}"
+        if i == len(ends) - 1:
+            if limit_last and e.get("rate"):
+                limited(prev, e, a_uid, rate)
+            else:
+                link(prev, e["end"], e["id"], rate)
+            break
+        s_uid = f"{s_pre}-{i + 1}"
+        nxt = ends[i + 1]["cell"]
+
+        def put_split(sp, s_uid=s_uid, prev=prev, rate=rate, i=i):
+            lay["machines"].append({"uid": s_uid, "id": split_id, **sp})
+            link(prev, f"{s_uid}:0", f"{item}분배-{s_uid}", rate)
+        attempt(_free_spots(lay, machines, split_id, e["cell"], port_row, need_free=2, limit=30), put_split)
+
+        def dist(k, c, s_uid=s_uid):
+            spl = Hp._validator(lay).placed[s_uid]
+            return abs(spl.ports[k]["out_cell"][0] - c[0]) + abs(spl.ports[k]["out_cell"][1] - c[1])
+        ks = outputs(s_uid)
+        keep = min(ks, key=lambda k: dist(k, nxt))     # 다음 분류기 쪽 출력은 이어가기용으로 남긴다
+        done = False
+        for k in sorted((k for k in ks if k != keep), key=lambda k: dist(k, e["cell"])):
+            snap = _snap(lay)
+            try:
+                limited(f"{s_uid}:{k}", e, a_uid, None)
                 done = True
                 break
-            if done:
-                break
+            except (LayoutError, Hp.HelperError):
+                _restore(lay, snap)
         if not done:
-            done = _natural_detour(lay, m, mid, occ, path, port_row, W, H, n + 1, ln) \
-                or _natural_detour(lay, m, mid, _occupied(lay, machines, skip=ln, fronts=False),
-                                   path, port_row, W, H, n + 1, ln)
-            n += done
-        if not done:
-            raise LayoutError(f"{ln['id']}: 자연채취 암관 출구를 놓을 빈 자리가 없습니다")
+            raise LayoutError(f"{item}: 분류기 {s_uid}에서 {e['end']}로 이을 수 없음")
+        free = outputs(s_uid)
+        if not free:
+            raise LayoutError("분류기 남은 출력 없음")
+        prev = f"{s_uid}:{min(free, key=lambda k: dist(k, nxt))}"
+
+
+def _natural_chain(lay, machines, port_row, item, b, dst, n, Hp, open_area=False, by_x=True):
+    """묶음 하나: 출구를 받는 설비들 가운데 놓고 build_split 으로 나눈다.
+    open_area: 설비 사이가 좁을 때, 부품을 설비 묶음 아래 빈 땅에 한 줄로 모아 놓고 긴 파이프로 잇는다."""
+    members = sorted(b["lines"], key=lambda ln: (float(ln.get("rate", PIPE_PPM)), ln["id"]))
+    ends = []
+    for ln in members:
+        q, k = dst[ln["id"]]
+        ends.append({"id": ln["id"], "end": f"{q.uid}:{k}", "cell": tuple(q.ports[k]["out_cell"]),
+                     "rate": float(ln.get("rate", PIPE_PPM))})
+    ids = {ln["id"] for ln in members}
+    lay["pipes"] = [x for x in lay["pipes"] if x["id"] not in ids]
+    cx = round(sum(e["cell"][0] for e in ends) / len(ends))
+    cy = round(sum(e["cell"][1] for e in ends) / len(ends))
+    # 받는 설비를 x 순으로 훑어 줄이 덜 엇갈리게(마지막 갈래가 나머지를 받으면 가장 큰 몫을 맨 뒤로)
+    if by_x:
+        last = [] if b.get("limit") else [ends.pop()]
+        ends = sorted(ends, key=lambda e: e["cell"]) + last
+    if open_area:      # 1: 받는 설비 x 아래 한 줄, 2: 가운데에서 오른쪽으로 4칸 간격
+        cy = max(c[1] for c in _occupied(lay, machines)) + 4
+        for i, e in enumerate(ends):
+            e["cell"] = (e["cell"][0], cy) if open_area == 1 else (cx + 4 * (i + 1), cy)
+    tag = f"{n[0] + 1}"
+    out_uid = f"자연채취{tag}"
+    spots = _free_spots(lay, machines, NAT_OUT, (cx, cy), port_row, limit=1)
+    if not spots:
+        raise LayoutError(f"{item}: 자연채취 출구 자리 없음")
+    lay["machines"].append({"uid": out_uid, "id": NAT_OUT, **spots[0]})
+    build_split(lay, machines, f"{out_uid}:0", item, ends, port_row, (f"자연분배{tag}", f"자연조절{tag}"), Hp,
+                total=b["ppm"], limit_last=bool(b.get("limit")))
+    n[0] += 1
+
+
+def _natural_one(lay: dict, machines: dict, port_row: int, ln: dict, n: list) -> None:
+    """파이프 하나에 출구 하나: 출구의 출력 포트 바깥 칸이 줄 위의 칸이 되도록, 받는 설비에 가장 가까운 빈 자리를 고르고 앞쪽 줄은 지운다."""
+    mid = NAT_OUT
+    m = machines[mid]
+    W, H = lay["area"]["w"], lay["area"]["h"]
+    occ = _occupied(lay, machines, skip=ln)
+    path = [tuple(c) for c in ln["path"]]
+    for k in range(len(path) - 1, -1, -1):
+        rest = set(path[k:])
+        for rot in (0, 90, 180, 270):
+            p0 = place("o", m, {"x": 0, "y": 0, "rot": rot})
+            ox, oy = p0.ports[0]["out_cell"]
+            x, y = path[k][0] - ox, path[k][1] - oy
+            p = place("o", m, {"x": x, "y": y, "rot": rot})
+            if any(not (0 <= c[0] < W and port_row <= c[1] < H) for c in p.cells) or p.cells & (occ | rest):
+                continue
+            n[0] += 1
+            lay["machines"].append({"uid": f"자연채취{n[0]}", "id": mid, "x": x, "y": y, "rot": rot})
+            ln["path"] = [list(c) for c in path[k:]]
+            ln.pop("from")
+            return
+    for o in (occ, _occupied(lay, machines, skip=ln, fronts=False)):
+        if _natural_detour(lay, m, mid, o, path, port_row, W, H, n[0] + 1, ln):
+            n[0] += 1
+            return
+    raise LayoutError(f"{ln['id']}: 자연채취 암관 출구를 놓을 빈 자리가 없습니다")
 
 
 def _natural_detour(lay, m, mid, occ, path, port_row, W, H, n, ln) -> bool:
@@ -1052,13 +1312,51 @@ def _natural_detour(lay, m, mid, occ, path, port_row, W, H, n, ln) -> bool:
     return False
 
 
-def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int, natural: set = frozenset()) -> None:
+def insert_admission(lay: dict, machines: dict, ln: dict, rate: float, mid: str, uid: str, near: str = "end") -> None:
+    """줄 ln 의 직선 칸 하나에 컨트롤 포트(mid)를 끼우고 줄을 앞뒤 둘로 나눈다(재희 님 2026-12-19: 컨트롤 포트는 줄 중간
+    직선 구간 어디든, 앞뒤 끝이면 보기 좋음). 받는 쪽 끝에 가까운 칸부터 본다. 둘째 줄 id 는 '<id>~'."""
+    path = [tuple(c) for c in ln["path"]]
+    m = machines[mid]
+    occ = _occupied(lay, machines, skip=ln, fronts=False)
+    kind = "belts" if m["ports"][0]["lane"] == "belt" else "pipes"
+    same = set()
+    for x in lay.get(kind, []):
+        if x is not ln:
+            same |= {tuple(c) for c in x["path"]}
+    order = range(len(path) - 2, 0, -1) if near == "end" else range(1, len(path) - 1)
+    for i in order:
+        a, c, b = path[i - 1], path[i], path[i + 1]
+        # 끼울 칸과 그 앞뒤 칸은 다른 줄·설비(브릿지 포함)가 없는 칸이어야 줄 끝이 컨트롤 포트에 바로 닿는다
+        # 브릿지 칸 바로 옆이면 줄 끝이 브릿지 포트로 읽히므로 앞뒤 두 칸까지 비어 있어야 한다
+        near = set(path[max(0, i - 2): i + 3])
+        if (a[0] - c[0], a[1] - c[1]) != (c[0] - b[0], c[1] - b[1]) or near & (occ | same):
+            continue
+        for rot in (0, 90, 180, 270):
+            p = place("o", m, {"x": c[0], "y": c[1], "rot": rot})
+            ins = [q for q in p.ports if q["dir"] == "input"]
+            outs = [q for q in p.ports if q["dir"] == "output"]
+            if tuple(ins[0]["out_cell"]) == a and tuple(outs[0]["out_cell"]) == b:
+                lay["machines"].append({"uid": uid, "id": mid, "x": c[0], "y": c[1], "rot": rot, "rate": rate})
+                tail = {k: v for k, v in ln.items() if k not in ("id", "path", "from", "rate")}
+                tail.update(id=f"{ln['id']}~", path=[list(x) for x in path[i + 1:]])
+                for k in ("to",):
+                    ln.pop(k, None)
+                ln["path"] = [list(x) for x in path[:i]]
+                lay[kind].append(tail)
+                return
+    raise LayoutError(f"{ln['id']}: 컨트롤 포트를 끼울 직선 칸이 없습니다")
+
+
+def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int, natural: set = frozenset(),
+                     gas: set = frozenset()) -> None:
     """초안의 외부 벨트를 창고 포트로 바꾸고(무릉은 라인도 깔고), 자연채취 파이프를 암관 출구로 바꾸고, 코어를 빈 자리에 놓는다."""
     ms = lay["machines"]
     xs = []
     n_in = n_out = 0
+    wh_out_lines = []
     for ln in lay["belts"]:
         if ln.get("from") == "external":
+            wh_out_lines.append(ln)
             x, y = ln["path"][0]
             n_out += 1
             ms.append({"uid": f"창고출력{n_out}", "id": WH_OUT, "x": x - 1, "y": port_row, "rot": 0})
@@ -1083,7 +1381,12 @@ def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int, natur
         if k > wl.get("max_sections", 99) or src_w + seg_len * k > lay["area"]["w"]:
             raise LayoutError("창고 입출력 라인이 부지 폭이나 기초 장치 상한을 넘습니다")
     if natural and base.get("region") == "무릉":
-        attach_natural(lay, machines, port_row, natural)
+        attach_natural(lay, machines, port_row, natural, gas, base.get("natural_gas"))
+    # 창고 출력 포트는 벨트 최대(30)로 흘리려 하므로 적게 꺼내는 줄은 아이템 컨트롤 포트로 막는다(재희 님 2026-12-19 "창고도 필수로")
+    for k, ln in enumerate(wh_out_lines):
+        r = float(ln.get("rate", BELT_PPM))
+        if r < BELT_PPM - 1e-9:
+            insert_admission(lay, machines, ln, r, "log_admission", f"창고조절{k + 1}")
     # 코어(9×9): 부지 안 빈 자리(오른쪽 아래부터)
     core = base.get("core")
     if not core:

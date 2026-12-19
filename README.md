@@ -103,12 +103,14 @@ PYTHONPATH=src python3 -m endfield_factory.cli --help
 | `ports` | 설비 포트 목록. 줄이 시작·끝나야 할 칸, 방향, 연결 여부 |
 | `route` | 두 끝점(`uid:포트`, `x,y`, `edge`) 사이 벨트·파이프 경로. 필요하면 브릿지를 넣고, `add`로 `layout.json`에 바로 추가 |
 | `poles` | 전력 기둥 자리 제안. `add`로 바로 추가 |
+| `split` | 한 출력을 분류기·컨트롤 포트로 여러 설비에 나누기(받는 설비 바로 앞에 컨트롤 포트) |
+| `insert` | 이미 깐 줄의 직선 칸에 컨트롤 포트 끼우기 |
 | `draft` | (선택) 자동 초안. 요청 JSON 또는 `rates` 결과에서 시작 |
 | `guide` | 단계별 건설 안내서 HTML |
 | `render` | SVG 그림과 좌표표·검증 결과(Markdown). 줄은 포트 면에서 시작해 화살촉이 설비에 닿고, 포트는 삼각형(입력 초록·출력 빨강, 파이프는 파란 테), 암관은 link와 짝 점선을 그립니다. 브라우저에서 설비·줄을 누르면 정보 상자가 뜹니다 |
 
 - **비교 기준:** 층 비교가 기준이고, `cost`는 참고값입니다(`src/endfield_factory/feedback.py`).
-- **점수:** `cost` = 사용 면적 + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥 + 50×부지 경계에 걸친 설비 + 30×테두리 설비 + 50×테두리 암관 + 2×명회로 영역 낭비 칸 + 100×목표 미달 PPM.
+- **점수:** `cost` = 사용 면적 + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥 + 50×부지 경계에 걸친 설비 + 30×테두리 설비 + 50×테두리 암관 + 2×명회로 영역 낭비 칸 + 50×자연채취 출구 과다 + 100×목표 미달 PPM.
 - **거점·창고:** `layout.json`에 `"base"`(거점)를 적으면 부지·테두리 규칙과 창고·코어 규칙이 검사됩니다. 코어는 뺄 수 없고, 최종 생산품은 창고로 넣어야 합니다. 창고와 오가는 벨트는 창고 입력·출력 포트를 창고 입출력 라인에 붙여 씁니다. 같은 지역의 거점은 창고를 공유합니다(`docs/09_bases.md`).
 - **형식과 규칙:** `layout.json` 형식은 `skill/endfield-factory/reference/layout.md`에, 코드로 옮긴 게임 규칙은 `skill/endfield-factory/reference/rules.md`에 있습니다.
 - **명령줄:** 같은 도구를 `efcli <도구>`로도 쓸 수 있습니다. 예: `python3 -m endfield_factory.cli validate layout.json`.

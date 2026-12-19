@@ -180,18 +180,13 @@ class TestBase(unittest.TestCase):
         used = {m["x"] + i for m in ports for i in range(3)}
         x = next(x for x in range(1, 39) if x not in used)
         bad["belts"].append({"id": "t", "item": "페리움 광석", "path": [[x, 0], [x, -1]]})
-        self.assertIn("막힌 칸", self.codes(bad))
+        self.assertIn("벨트 부지 밖", self.codes(bad))
+        # 벨트는 테두리로도 못 나감(재희 님 2026-12-19, 파이프만 가능)
         ring = copy.deepcopy(L)
-        ring["belts"].append({"id": "r", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
-                              "path": [[30, 0]] + [[30, y] for y in range(1, 40)] + [[30, 40], [30, 41], [31, 41], [31, 40]]
-                              + [[31, y] for y in range(39, 0, -1)] + [[31, 0]]})
+        ring["belts"].append({"id": "r", "item": "페리움 광석", "path": [[30, 40], [30, 41]]})
         cs = self.codes(ring)
-        self.assertNotIn("영역 밖", cs)
+        self.assertIn("벨트 부지 밖", cs)
         self.assertNotIn("막힌 칸", cs)
-        far = copy.deepcopy(L)
-        far["belts"].append({"id": "f", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
-                             "path": [[30, 44], [30, 45]]})
-        self.assertIn("영역 밖", self.codes(far))
 
     def test_hub_west_and_wuling_free(self):
         L = self.lay("valley4_protocol_core")
@@ -216,11 +211,14 @@ class TestBase(unittest.TestCase):
         bad = copy.deepcopy(W)
         bad["machines"] += [{"uid": f"핵심{k}", "id": "log_hongs_bus_source", "x": 4 * k, "y": 60} for k in range(2, 4)]
         self.assertIn("대수 상한", self.codes(bad))
-        # 무릉 테두리는 10칸
-        W["belts"] = [{"id": "x", "item": "페리움 광석", "path": [[x, -10] for x in range(3)]}]
+        # 무릉 테두리는 10칸(파이프만. 벨트는 테두리로 못 나감, 재희 님 2026-12-19)
+        W["pipes"] = [{"id": "x", "item": "청정수", "path": [[x, -10] for x in range(3)]}]
         self.assertNotIn("영역 밖", self.codes(W))
-        W["belts"][0]["path"] = [[x, -11] for x in range(3)]
+        W["pipes"][0]["path"] = [[x, -11] for x in range(3)]
         self.assertIn("영역 밖", self.codes(W))
+        W["pipes"] = []
+        W["belts"] = [{"id": "x", "item": "페리움 광석", "path": [[x, -10] for x in range(3)]}]
+        self.assertIn("벨트 부지 밖", self.codes(W))
 
     def test_guide_renders_ring(self):
         L = self.lay("valley4_refugee_shelter")
@@ -230,3 +228,51 @@ class TestBase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSplitInsert(unittest.TestCase):
+    """분배 도우미(split)와 컨트롤 포트 끼우기(insert) — 재희 님 2026-12-19 "셋 다 해"."""
+
+    @classmethod
+    def setUpClass(cls):
+        from endfield_factory import layout as L
+        lay, _ = L.auto_layout({"region": "무릉", "base": "옛댐", "name": "g",
+                                "machines": [{"recipe": "고체-기체 전환기:식양 기체>식양", "count": 2}]})
+        lay["machines"] = [m for m in lay["machines"] if not str(m["uid"]).startswith(("자연분배", "자연조절", "브릿지"))]
+        lay["pipes"] = []
+        cls.base = lay
+
+    def test_split_all_limited(self):
+        lay = copy.deepcopy(self.base)
+        Hp.split(lay, "자연채취1:0", ["고체-기1-1:1=30", "고체-기1-1:4=6", "고체-기1-2:1=30", "고체-기1-2:4=6"],
+                 "식양 기체", 72)
+        res = validate_layout(lay)
+        self.assertTrue(res["ok"], [e["msg"] for e in res["errors"]])
+        self.assertFalse([w for w in res["warnings"] if w["code"] in ("입력 부족", "정체")])
+        self.assertEqual(sum(1 for m in lay["machines"] if m["id"] == "pipe_admission"), 4)   # 마지막 갈래도
+
+    def test_split_rest(self):
+        lay = copy.deepcopy(self.base)
+        # 나머지 갈래는 막지 않으므로 출구가 지점 합(80)을 다 흘려야 한다
+        Hp.split(lay, "자연채취1:0", ["고체-기1-1:1=30", "고체-기1-1:4=6", "고체-기1-2:4=6", "고체-기1-2:1"], "식양 기체", 80)
+        res = validate_layout(lay)
+        self.assertTrue(res["ok"], [e["msg"] for e in res["errors"]])
+        self.assertEqual(sum(1 for m in lay["machines"] if m["id"] == "pipe_admission"), 3)
+        with self.assertRaises(Hp.HelperError):
+            Hp.split(copy.deepcopy(self.base), "자연채취1:0", ["고체-기1-1:1", "고체-기1-2:1"], "식양 기체")
+
+    def test_insert(self):
+        lay = copy.deepcopy(self.base)
+        res = Hp.route(lay, "자연채취1:0", "고체-기1-1:4", "pipe")
+        Hp.add_route(lay, res, "식양 기체", "g", 6)
+        r = Hp.insert(lay, "g", 6)
+        adm = next(m for m in lay["machines"] if m["uid"] == r["uid"])
+        self.assertEqual((adm["id"], adm["rate"]), ("pipe_admission", 6))
+        v = Hp._validator(lay)
+        a = next(ln for ln in v.lines if ln["id"] == "g")
+        b = next(ln for ln in v.lines if ln["id"] == r["tail"])
+        self.assertEqual(a["dst"][0].uid, r["uid"])        # 앞 줄은 컨트롤 포트로
+        self.assertEqual(b["src"][0].uid, r["uid"])        # 뒤 줄은 컨트롤 포트에서
+        self.assertEqual(b["dst"][0].uid, "고체-기1-1")
+        with self.assertRaises(Hp.HelperError):
+            Hp.insert(lay, "없는줄", 6)

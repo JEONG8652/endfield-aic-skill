@@ -239,9 +239,12 @@ class TestPurifierNode(unittest.TestCase):
     def test_ring_machines(self):
         base = {"region": "무릉", "base": "무릉성", "belts": [], "pipes": [], "poles": []}
         for mid in ("gas_pump_1", "liquid_cleaner_1", "liquid_storager_1", "gas_storager_1",
-                    "log_splitter", "pipe_converger", "pipe_admission", "water_pump_1"):
+                    "pipe_splitter", "pipe_converger", "pipe_admission", "water_pump_1"):
             L = dict(base, machines=[{"uid": "A", "id": mid, "x": 2, "y": -6}])
             self.assertNotIn("영역 밖", codes(run(L)), mid)
+        for mid in ("log_splitter", "log_converger", "log_connector", "log_admission"):    # 벨트용 설비는 부지 안에만
+            L = dict(base, machines=[{"uid": "A", "id": mid, "x": 2, "y": -6}])
+            self.assertIn("영역 밖", codes(run(L)), mid)
         L = dict(base, machines=[{"uid": "A", "id": "furnance_1", "x": 2, "y": -6}])
         self.assertIn("영역 밖", codes(run(L)))
         # 테두리 설비는 전력 범위를 보지 않음(소비 전력은 수지에 포함)
@@ -301,9 +304,9 @@ class TestPurifierNode(unittest.TestCase):
 
     def test_natural_outlet(self):
         """자연채취: 바깥 입구 없이 부지 안 암관 출구만(link 없음). 지역 채취 상한에 들어감."""
-        L = {"region": "무릉", "base": "무릉성",
+        L = {"region": "무릉", "base": "옛댐",      # 식양 기체 채취 묶음 80·70
              "machines": [{"uid": "O", "id": "udpipe_unloader_1", "x": 10, "y": 10},
-                          {"uid": "코어", "id": "sp_hub_1", "x": 70, "y": 70}],
+                          {"uid": "코어", "id": "sp_sub_hub_1", "x": 50, "y": 50}],
              "belts": [], "poles": [],
              "pipes": [{"id": "g", "item": "식양 기체", "rate": 60, "to": "external", "path": [[13, 11], [14, 11]]}]}
         res = run(L)
@@ -313,7 +316,7 @@ class TestPurifierNode(unittest.TestCase):
         bad = dict(L, machines=L["machines"] + [{"uid": f"O{k}", "id": "udpipe_unloader_1", "x": 10, "y": 10 + 5 * k} for k in (1, 2)],
                    pipes=[{"id": f"g{k}", "item": "식양 기체", "rate": 120, "to": "external",
                            "path": [[13, 11 + 5 * k], [14, 11 + 5 * k]]} for k in range(3)])
-        self.assertIn("채취 상한", codes(run(bad)))     # 360 > 340
+        self.assertIn("거점 채취 상한", codes(run(bad)))     # 360 > 옛댐 150
         bad = dict(L, pipes=[dict(L["pipes"][0], item="청정수", rate=60), ])
         self.assertTrue(run(bad)["ok"])               # 청정수도 자연채취
         bad = dict(L, pipes=[dict(L["pipes"][0], item="오염수")])
@@ -324,6 +327,64 @@ class TestPurifierNode(unittest.TestCase):
         ext_l = dict(L, machines=L["machines"][1:], pipes=[{"id": "g", "item": "식양 기체", "from": "external", "rate": 6,
                                                            "to": "external", "path": [[13, 11], [14, 11]]}])
         self.assertIn("자연채취는 암관으로", {w["code"] for w in run(ext_l)["warnings"]})
+
+    def test_natural_excess(self):
+        """자연채취 출구는 최소로(재희 님 2026-12-19). 기체 필요 출구 = ceil(합계/120), 거점 채취 지점 수(data/bases.json
+        natural_gas, 옛댐 식양 기체 고농도 5 · 저농도 5 = 150 PPM)를 넘으면 오류. 넘는 출구는 경고 + 출구당 50점.
+        액체는 ceil(합계/120)과 ceil(받는 설비/4)."""
+        def lay(rates, item="식양 기체", base="옛댐"):
+            return {"region": "무릉", "base": base,
+                    "machines": [{"uid": f"O{k}", "id": "udpipe_unloader_1", "x": 10, "y": 10 + 5 * k} for k in range(len(rates))]
+                    + [{"uid": "코어", "id": "sp_hub_1" if base == "무릉성" else "sp_sub_hub_1", "x": 50, "y": 50}],
+                    "belts": [], "poles": [],
+                    "pipes": [{"id": f"g{k}", "item": item, "rate": r, "to": "external",
+                               "path": [[13, 11 + 5 * k], [14, 11 + 5 * k]]} for k, r in enumerate(rates)]}
+        res = run(lay([30]))
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertNotIn("자연채취 출구 과다", {w["code"] for w in res["warnings"]})
+        self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
+        res = run(lay([30, 30]))                # 60 PPM 은 출구 하나로 충분
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertIn("자연채취 출구 과다", {w["code"] for w in res["warnings"]})
+        self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 1)
+        self.assertIn("natural_excess", res["report"]["score"]["points"])
+        res = run(lay([100, 50]))               # 150 PPM → 출구 2개(지점은 재희 님이 합침)
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
+        self.assertIn("거점 채취 상한", codes(run(lay([100, 60]))))     # 160 > 150
+        self.assertIn("채취 지점 초과", codes(run(lay([10] * 11))))     # 지점 10곳에 출구 11개
+        self.assertEqual(V.gas_supply(72, 5, 5), 80)
+        self.assertEqual(V.gas_supply(30, 5, 5), 30)
+        self.assertEqual(V.gas_supply(30, 4, 0), 40)
+        self.assertIsNone(V.gas_supply(90, 4, 0))
+        self.assertIn("거점 채취 지점 없음", codes(run(lay([30], base="무릉성"))))
+        self.assertTrue(run(lay([80], item="비활성 기체", base="무릉성"))["ok"])
+        res = run(lay([30, 30], item="청정수"))  # 액체도 받는 설비가 없으면 1개로 충분
+        self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 1)
+
+    def test_belt_rules(self):
+        """벨트는 부지 밖(테두리 포함) 금지, 파이프 컨트롤 포트 밑은 지날 수 있음(재희 님 2026-12-19)."""
+        L = {"region": "무릉", "base": "무릉성", "pipes": [], "poles": [],
+             "machines": [{"uid": "코어", "id": "sp_hub_1", "x": 60, "y": 60},
+                          {"uid": "P", "id": "pipe_admission", "x": 10, "y": 10, "rate": 6}],
+             "belts": [{"id": "b", "item": "적동 광석", "path": [[9, 10], [10, 10], [11, 10]]}]}
+        cs = codes(run(L))
+        self.assertNotIn("겹침", cs)
+        L["machines"][1]["id"] = "pipe_splitter"
+        self.assertIn("겹침", codes(run(L)))
+        L["machines"] = L["machines"][:1]
+        L["belts"] = [{"id": "b", "item": "적동 광석", "path": [[3, 0], [3, -1]]}]
+        self.assertIn("벨트 부지 밖", codes(run(L)))
+        L["belts"] = []
+        L["pipes"] = [{"id": "p", "item": "청정수", "path": [[3, 0], [3, -1]]}]
+        self.assertNotIn("영역 밖", codes(run(L)))
+
+    def test_splitter_water_filling(self):
+        """분류기: 컨트롤 포트로 막힌 줄의 남는 몫은 다른 줄로(120 → 6, 54, 60)."""
+        V_ = V.Validator({"machines": [], "belts": [], "pipes": [], "poles": []}, MACHINES, RECIPES, REGIONS)
+        self.assertEqual(sorted(V_._fill(120.0, [6.0, 54.0, float("inf")])), [6.0, 54.0, 60.0])
+        self.assertEqual(sorted(V_._fill(120.0, [float("inf")] * 3)), [40.0, 40.0, 40.0])
+        self.assertEqual(sorted(V_._fill(30.0, [6.0, float("inf")])), [6.0, 24.0])
 
 
 class TestWarehouse(unittest.TestCase):

@@ -18,7 +18,7 @@ import traceback
 from pathlib import Path
 
 SERVER_NAME = "endfield-factory"
-SERVER_VERSION = "0.5.0"
+SERVER_VERSION = "0.6.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 _S = {"type": "string"}
@@ -65,6 +65,19 @@ TOOLS = [
           ["layout", "from", "to"]),
     _tool("poles", "전력 기둥 자리 제안. add=true 면 layout 에 넣어 저장한다.",
           {"layout": _LAYOUT, "add": _B, "out": _S}, ["layout"]),
+    _tool("split",
+          "출력 포트 하나(from, 예: 자연채취1:0)의 흐름을 여러 입력 포트로 나눠 분류기 사슬과 컨트롤 포트를 놓고 배선해 저장한다. "
+          "to 는 'uid:k=PPM'(그 설비 몫) 목록, 나머지를 받을 곳 하나는 '=PPM' 없이. 몫을 모두 적으면 마지막 갈래도 컨트롤 포트. "
+          "벨트·파이프는 최대 유량으로 흘리려 하므로 적게 보내려면 컨트롤 포트가 필수다.",
+          {"layout": _LAYOUT, "from": {**_S, "description": "출력 포트 uid:k"},
+           "to": {**_LIST, "description": "'uid:k=PPM' 또는 나머지 'uid:k'"},
+           "item": _S, "total": {**_N, "description": "보내는 줄 rate(자연채취·창고, 생략하면 기존 값)"},
+           "out": _S}, ["layout", "from", "to"]),
+    _tool("insert",
+          "줄(line id)의 직선 칸에 컨트롤 포트(통과 속도 rate)를 끼우고 줄을 앞뒤 둘로 나눠 저장한다. 꺾이는 칸에는 못 놓는다.",
+          {"layout": _LAYOUT, "line": _S, "rate": _N,
+           "near": {"type": "string", "enum": ["end", "start"], "description": "받는 쪽 끝(기본) / 보내는 쪽 끝 가까이"},
+           "out": _S}, ["layout", "line", "rate"]),
     _tool("draft",
           "(선택) 자동 초안. 배치 요청 JSON 또는 rates JSON(from_rates=true)으로 layout.json 을 만든다. 초안은 고칠 출발점이다. 큰 계획은 수십 초 걸린다.",
           {"request": {**_S, "description": "요청 JSON 또는 rates JSON 경로"},
@@ -128,6 +141,18 @@ def _argv(name: str, a: dict) -> list[str]:
         opt("out", "-o", _path)
     elif name == "poles":
         flag("add", "--add")
+        opt("out", "-o", _path)
+    elif name == "split":
+        opt("from", "--from")
+        for t in a.get("to") or []:
+            out.extend(["--to", t])
+        opt("item", "--item")
+        opt("total", "--total")
+        opt("out", "-o", _path)
+    elif name == "insert":
+        opt("line", "--line")
+        opt("rate", "--rate")
+        opt("near", "--near")
         opt("out", "-o", _path)
     elif name in ("guide", "render"):
         opt("out", "-o", _path)

@@ -99,13 +99,54 @@ class LayoutTest(unittest.TestCase):
 
     def test_base_natural_outlet(self):
         """무릉 거점 초안: 자연채취(청정수·기체) 외부 파이프는 부지 안 짝 없는 암관 출구로 바뀐다."""
-        for name in ("muleung_copper_liquid", "muleung_converter"):
-            lay, _ = L.auto_layout(dict(req(name), base="무릉성"))
+        for name, base in (("muleung_copper_liquid", "무릉성"), ("muleung_converter", "옛댐")):   # 식양 기체는 옛댐에만
+            lay, _ = L.auto_layout(dict(req(name), base=base))
             res = validate_layout(lay)
             self.assertTrue(res["ok"], [e["msg"] for e in res["errors"]])
             self.assertTrue([m for m in lay["machines"] if m["id"] == "udpipe_unloader_1"])
             self.assertFalse([ln for ln in lay["pipes"] if ln.get("from") == "external"])
             self.assertFalse([w for w in res["warnings"] if w["code"] == "자연채취는 암관으로"])
+            self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
+
+    def test_base_natural_minimal(self):
+        """자연채취 출구 최소(재희 님 2026-12-19): 기체 설비 여럿도 출구 ceil(합계/120)개 → 분류기·컨트롤 포트로 나눠 각자 제 몫.
+        옛댐 식양 기체는 고농도 5 · 저농도 5 = 150 PPM."""
+        for n, outs_want in ((2, 1), (3, 1)):     # 72, 108 PPM → 출구 1개
+            r = {"region": "무릉", "base": "옛댐", "name": f"gas{n}",
+                 "machines": [{"recipe": "고체-기체 전환기:식양 기체>식양", "count": n}]}
+            lay, _ = L.auto_layout(r)
+            res = validate_layout(lay)
+            self.assertTrue(res["ok"], [e["msg"] for e in res["errors"]])
+            outs = [m for m in lay["machines"] if m["id"] == "udpipe_unloader_1"]
+            self.assertEqual(len(outs), outs_want)
+            self.assertIn("pipe_splitter", {m["id"] for m in lay["machines"]})
+            self.assertIn("pipe_admission", {m["id"] for m in lay["machines"]})
+            self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
+            self.assertFalse([w for w in res["warnings"] if w["code"] in ("입력 부족", "정체")], res["warnings"])
+            # 파이프는 최대 유량으로 흘리려 하므로 묶음보다 적게 쓰는 갈래는 모두 컨트롤 포트로 막아야 한다
+            bad = json.loads(json.dumps(lay, ensure_ascii=False))
+            for m in bad["machines"]:
+                if m["id"] == "pipe_admission":
+                    m.pop("rate", None)
+            self.assertIn("컨트롤 포트 필요", {e["code"] for e in validate_layout(bad)["errors"]})
+        with self.assertRaises(L.LayoutError):    # 무릉성에는 식양 기체 채취 지점이 없다
+            L.auto_layout({"region": "무릉", "base": "무릉성", "machines": [{"recipe": "고체-기체 전환기:식양 기체>식양", "count": 1}]})
+
+    def test_warehouse_out_admission(self):
+        """창고 출력 포트는 벨트 최대(30)로 흘리려 하므로 적게 꺼내는 줄에 아이템 컨트롤 포트(재희 님 2026-12-19 "창고도 필수로")."""
+        r = {"region": "무릉", "base": "무릉성", "name": "t",
+             "machines": [{"recipe": "분쇄기:야침>야침 가루", "count": 1, "util": 0.4}]}
+        lay, _ = L.auto_layout(r)
+        res = validate_layout(lay)
+        self.assertTrue(res["ok"], [e["msg"] for e in res["errors"]])
+        adm = [m for m in lay["machines"] if m["id"] == "log_admission"]
+        self.assertEqual(len(adm), 1)
+        self.assertLess(adm[0]["rate"], 30)
+        bad = json.loads(json.dumps(lay, ensure_ascii=False))
+        for m in bad["machines"]:
+            if m["id"] == "log_admission":
+                m.pop("rate")          # 통과 속도가 없으면 제한하지 못함
+        self.assertIn("컨트롤 포트 필요", {e["code"] for e in validate_layout(bad)["errors"]})
 
     def test_deterministic(self):
         a, _ = L.auto_layout(req("canyon_battery_6"))

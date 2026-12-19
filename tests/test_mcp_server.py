@@ -32,7 +32,7 @@ class TestProtocol(unittest.TestCase):
         self.assertIn("tools", r["result"]["capabilities"])
         self.assertIsNone(M.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}))
         names = [t["name"] for t in M.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]]
-        self.assertEqual(names, ["rates", "validate", "ports", "route", "poles", "draft", "guide", "render"])
+        self.assertEqual(names, ["rates", "validate", "ports", "route", "poles", "split", "insert", "draft", "guide", "render"])
 
     def test_unknown_version_and_method(self):
         r = M.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "1999"}})
