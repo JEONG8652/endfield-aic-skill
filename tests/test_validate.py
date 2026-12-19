@@ -149,6 +149,20 @@ class TestRules(unittest.TestCase):
         self.assertIn("환경 겹침", c)
         self.assertIn("환경 밖", c)
 
+    def test_zone_waste(self):
+        """명회로 영역 낭비(재희 님 2026-12-19 칸 단위): 변환 대상 벨트가 지나지 않는 칸 × 2."""
+        L = self.base("무릉")
+        L["machines"] = [spawner("A", 10, 0, 180, "ming")]          # 영역 (1, 0, 5, 5)
+        res = run(L)
+        self.assertEqual(res["report"]["score"]["parts"]["zone_waste"], 25)
+        L["belts"] = [{"id": "s", "item": "식양", "from": "external", "to": "external",
+                       "path": [[x, 2] for x in range(0, 7)]}]
+        self.assertEqual(run(L)["report"]["score"]["parts"]["zone_waste"], 20)
+        L["machines"].append(spawner("B", 10, 0, 180, "ming"))      # 겹쳐 쌓은 영역은 하나로
+        self.assertEqual(run(L)["report"]["score"]["parts"]["zone_waste"], 20)
+        L["belts"][0]["item"] = "카본 조각"                           # 변환 대상이 아니면 낭비
+        self.assertEqual(run(L)["report"]["score"]["parts"]["zone_waste"], 25)
+
     def test_wuling_only_machine(self):
         L = self.base("4번 협곡")
         L["machines"] = [spawner("A", 10, 0, 0, "ming")]
@@ -180,6 +194,13 @@ class TestPurifierNode(unittest.TestCase):
                 "pipes": [{"id": "in", "item": "오염수", "from": "external", "rate": rate, "path": [[8, 11], [9, 11]]},
                           {"id": "out", "item": "양정 폐액", "to": "external", "path": [[23, 11], [24, 11]]}],
                 "poles": []}
+
+    def test_node_conduit_inside(self):
+        """정수 노드 암관은 부지 안에만(재희 님 2026-12-19). 다른 암관은 테두리면 점수 50."""
+        L = self.lay(120)
+        L["machines"][1] = dict(L["machines"][1], y=-5)
+        L["pipes"][0] = dict(L["pipes"][0], path=[[8, -4], [9, -4]])
+        self.assertIn("영역 밖", codes(run(L)))
 
     def test_ok_and_flow(self):
         res = run(self.lay(120))

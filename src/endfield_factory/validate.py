@@ -309,7 +309,9 @@ class Validator:
         self.straddle = []
         for p in self.placed.values():
             # 테두리용 설비는 부득이할 때만 테두리에(점수 감점: 설비 30, 암관 50 — 재희 님 2026-12-19)
-            in_ring_ok = bool(ring and RING_TAG in (p.m.get("region_tags") or []))
+            # 정수 노드에 잇는 암관은 부지 안에만(재희 님 2026-12-18 "안에 놔" = 부지 안, 2026-12-19 확인)
+            in_ring_ok = bool(ring and RING_TAG in (p.m.get("region_tags") or [])
+                              and not (p.m["id"] in CONDUIT_IN | CONDUIT_OUT and p.spec.get("link") == NODE_LINK))
             if ring and W is not None and INNER_BAN_TAG in (p.m.get("region_tags") or []):
                 inner = sorted(c for c in p.cells if 0 <= c[0] < W and 0 <= c[1] < H)
                 if inner:
@@ -329,7 +331,7 @@ class Validator:
                     self.err("영역 밖", f"{self._name(p)} 칸 {c}가 영역({W}×{H}) 밖입니다", p.uid, [c],
                              "설비를 영역 안으로 옮기거나 area 를 넓히세요"
                              + (f"(경계 밖 테두리 {ring}칸에는 벨트·파이프와 테두리용 설비(양수기·기체 수집기·암관·오염수 처리기·"
-                                f"저장 탱크·분류기·합류기·파이프 컨트롤 포트)만 놓을 수 있습니다)" if ring else ""))
+                                f"저장 탱크·분류기·합류기·파이프 컨트롤 포트)만 놓을 수 있습니다. 정수 노드에 잇는 암관은 부지 안)" if ring else ""))
                     break
             for c in p.cells & blocked:
                 what = "창고 입출력 라인 칸" if c in self.warehouse else "막힌 칸"
@@ -1150,12 +1152,28 @@ class Validator:
 
     # -- 점수 ----------------------------------------------------------------
     SCORE_WEIGHTS = {"area": 1.0, "belt_cells": 1.0, "pipe_cells": 1.0, "bridges": 6.0, "poles": 4.0,
-                     "straddle": 50.0, "ring": 30.0, "ring_conduit": 50.0, "target_shortfall_ppm": 100.0}
+                     "straddle": 50.0, "ring": 30.0, "ring_conduit": 50.0, "zone_waste": 2.0,
+                     "target_shortfall_ppm": 100.0}
+
+    def _zone_waste(self) -> int:
+        """명회로 영역 낭비 칸(재희 님 2026-12-19 "칸단위로 진행"): 영역(5×5, 겹쳐 쌓은 것은 하나)마다
+        변환 대상 품목을 실은 벨트가 지나지 않는 칸 수. 다른 설비·파이프가 차지한 칸도 낭비로 센다."""
+        waste = 0
+        for z in getattr(self, "zones", []):
+            cells = rect_cells(z["rect"])
+            conv = ENV_CONVERT.get(z.get("kind")) or {}
+            used = set()
+            for ln in self.lines:
+                if ln["lane"] == "belt" and ln.get("item") in conv:
+                    used |= set(ln["path"]) & cells
+            waste += len(cells) - len(used)
+        return waste
 
     def _score(self):
         """배치안 비교용 점수. 오류 0 이 먼저이고, 그다음 cost 가 낮을수록 좋다.
         cost = 사용 면적(모든 설비·줄·기둥을 감싸는 사각형) + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥
                + 50×부지 경계에 걸친 설비 + 30×테두리(부지 밖)에 놓은 설비(부득이할 때만 밖에) + 50×테두리 암관
+               + 2×명회로 영역 낭비 칸(5×5 영역에서 변환 대상 품목 벨트가 지나지 않는 칸, 겹친 영역은 하나로)
                + 100×목표 미달 PPM(layout 에 "targets" 가 있을 때)."""
         cells = set()
         for p in self.placed.values():
@@ -1185,6 +1203,7 @@ class Validator:
                  "poles": poles, "straddle": len(getattr(self, "straddle", [])),
                  "ring": sum(1 for p in self.placed.values() if self._in_ring(p) and p.m["id"] not in CONDUIT_IN | CONDUIT_OUT),
                  "ring_conduit": sum(1 for p in self.placed.values() if self._in_ring(p) and p.m["id"] in CONDUIT_IN | CONDUIT_OUT),
+                 "zone_waste": self._zone_waste(),
                  "target_shortfall_ppm": sum(shortfall.values())}
         cost = sum(self.SCORE_WEIGHTS[k] * v for k, v in parts.items())
         utils = [u for uid, u in getattr(self, "util", {}).items()
@@ -1233,6 +1252,7 @@ def render_text(res: dict) -> str:
                  + (f", 경계 걸침 {p['straddle']}" if p.get("straddle") else "")
                  + (f", 테두리 설비 {p['ring']}" if p.get("ring") else "")
                  + (f", 테두리 암관 {p['ring_conduit']}" if p.get("ring_conduit") else "")
+                 + (f", 명회로 낭비 {p['zone_waste']}칸" if p.get("zone_waste") else "")
                  + (f", 목표 미달 {fmt(p['target_shortfall_ppm'])} PPM" if p["target_shortfall_ppm"] else ""))
         if sc["outputs_ppm"]:
             L.append("  창고로 들어감(반출): " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["outputs_ppm"].items()))
