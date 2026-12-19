@@ -21,6 +21,8 @@ efcli 명령과 1:1이고, 같은 함수를 같은 인자로 실행해 화면 �
 | `ports` | `layout` | `uid`, `json` |
 | `route` | `layout`, `from`, `to` | `lane`, `item`, `id`, `rate`, `add`, `out` |
 | `poles` | `layout` | `add`, `out` |
+| `split` | `layout`, `from`, `to[]` | `item`, `total`, `out` |
+| `insert` | `layout`, `line`, `rate` | `near`, `out` |
 | `draft` | `request` | `out`, `from_rates`, `region` |
 | `guide` | `layout` | `out` |
 | `render` | `layout` | `out` |

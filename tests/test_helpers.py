@@ -228,3 +228,51 @@ class TestBase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSplitInsert(unittest.TestCase):
+    """분배 도우미(split)와 컨트롤 포트 끼우기(insert) — 재희 님 2026-12-19 "셋 다 해"."""
+
+    @classmethod
+    def setUpClass(cls):
+        from endfield_factory import layout as L
+        lay, _ = L.auto_layout({"region": "무릉", "base": "옛댐", "name": "g",
+                                "machines": [{"recipe": "고체-기체 전환기:식양 기체>식양", "count": 2}]})
+        lay["machines"] = [m for m in lay["machines"] if not str(m["uid"]).startswith(("자연분배", "자연조절", "브릿지"))]
+        lay["pipes"] = []
+        cls.base = lay
+
+    def test_split_all_limited(self):
+        lay = copy.deepcopy(self.base)
+        Hp.split(lay, "자연채취1:0", ["고체-기1-1:1=30", "고체-기1-1:4=6", "고체-기1-2:1=30", "고체-기1-2:4=6"],
+                 "식양 기체", 72)
+        res = validate_layout(lay)
+        self.assertTrue(res["ok"], [e["msg"] for e in res["errors"]])
+        self.assertFalse([w for w in res["warnings"] if w["code"] in ("입력 부족", "정체")])
+        self.assertEqual(sum(1 for m in lay["machines"] if m["id"] == "pipe_admission"), 4)   # 마지막 갈래도
+
+    def test_split_rest(self):
+        lay = copy.deepcopy(self.base)
+        # 나머지 갈래는 막지 않으므로 출구가 지점 합(80)을 다 흘려야 한다
+        Hp.split(lay, "자연채취1:0", ["고체-기1-1:1=30", "고체-기1-1:4=6", "고체-기1-2:4=6", "고체-기1-2:1"], "식양 기체", 80)
+        res = validate_layout(lay)
+        self.assertTrue(res["ok"], [e["msg"] for e in res["errors"]])
+        self.assertEqual(sum(1 for m in lay["machines"] if m["id"] == "pipe_admission"), 3)
+        with self.assertRaises(Hp.HelperError):
+            Hp.split(copy.deepcopy(self.base), "자연채취1:0", ["고체-기1-1:1", "고체-기1-2:1"], "식양 기체")
+
+    def test_insert(self):
+        lay = copy.deepcopy(self.base)
+        res = Hp.route(lay, "자연채취1:0", "고체-기1-1:4", "pipe")
+        Hp.add_route(lay, res, "식양 기체", "g", 6)
+        r = Hp.insert(lay, "g", 6)
+        adm = next(m for m in lay["machines"] if m["uid"] == r["uid"])
+        self.assertEqual((adm["id"], adm["rate"]), ("pipe_admission", 6))
+        v = Hp._validator(lay)
+        a = next(ln for ln in v.lines if ln["id"] == "g")
+        b = next(ln for ln in v.lines if ln["id"] == r["tail"])
+        self.assertEqual(a["dst"][0].uid, r["uid"])        # 앞 줄은 컨트롤 포트로
+        self.assertEqual(b["src"][0].uid, r["uid"])        # 뒤 줄은 컨트롤 포트에서
+        self.assertEqual(b["dst"][0].uid, "고체-기1-1")
+        with self.assertRaises(Hp.HelperError):
+            Hp.insert(lay, "없는줄", 6)

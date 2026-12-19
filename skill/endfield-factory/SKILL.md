@@ -14,7 +14,7 @@ description: 명일방주 엔드필드(Arknights Endfield) 공장(AIC) 계획 �
 
 ## 실행
 두 가지 설치 방식이 있다. 도구와 인자는 같다.
-- **Claude Code 플러그인**(`endfield-factory`): MCP 서버 `endfield`의 도구 `rates`, `validate`, `ports`, `route`, `poles`, `draft`, `guide`, `render`를 부른다. 인자 이름은 아래 명령의 옵션과 같다(`--from` → `from`, `--add` → `add: true`, `-t` 여러 번 → `target: [..]`, `-o` → `out`, rates 결과 저장은 `save_json`). 경로는 절대 경로로 준다.
+- **Claude Code 플러그인**(`endfield-factory`): MCP 서버 `endfield`의 도구 `rates`, `validate`, `ports`, `route`, `poles`, `split`, `insert`, `draft`, `guide`, `render`를 부른다. 인자 이름은 아래 명령의 옵션과 같다(`--from` → `from`, `--add` → `add: true`, `-t` 여러 번 → `target: [..]`, `-o` → `out`, rates 결과 저장은 `save_json`). 경로는 절대 경로로 준다.
 - **claude.ai 스킬 zip**: 스킬 폴더의 `scripts/`에서 아래 명령을 실행한다(표준 라이브러리만 사용, scipy가 있으면 자동으로 씀).
 
 ```
@@ -27,6 +27,8 @@ python -m endfield_factory.cli route    layout.json --from F1:3 --to P1:1 --item
 python -m endfield_factory.cli route    layout.json --from edge --to F1:0 --item "페리움 광석" --rate 30 --add
 python -m endfield_factory.cli route    layout.json --from P1:4 --to edge --item "페리움 부품" --add
 python -m endfield_factory.cli poles    layout.json --add
+python -m endfield_factory.cli split    layout.json --from N1:0 --to C1:2=6 --to C2:2=54 --to C3:2 --item "식양 기체" --total 120   # 분류기·컨트롤 포트로 나누기
+python -m endfield_factory.cli insert   layout.json --line p12 --rate 6 --near end   # 줄의 직선 칸에 컨트롤 포트 끼우기
 python -m endfield_factory.cli draft    rates.json --from-rates --region 무릉 -o layout.json   # (선택) 자동 초안
 python -m endfield_factory.cli guide    layout.json -o 안내서.html   # 게임에서 따라 짓는 단계별 안내서
 ```
@@ -58,10 +60,12 @@ python -m endfield_factory.cli guide    layout.json -o 안내서.html   # 게임
         - 기체: 출구 하나는 파이프 120까지, 필요 출구 = ⌈합계 ÷ 120⌉. 거점의 채취 지점 수(`data/bases.json`의 `natural_gas`: 고농도 1곳 20, 저농도 1곳 10 PPM. 예: 옛댐 식양 기체 고농도 5 · 저농도 5 = 150, 무릉성은 비활성 기체 고농도 4뿐, 4번 협곡은 기체 없음)만 참조한다. 지점을 어떻게 합쳐 암관에 넣을지는 재희 님이 정한다. 합계가 지점 합을 넘거나 출구 수가 지점 수를 넘으면 오류. 출구 하나에서 **파이프 분류기와 컨트롤 포트(통과 속도)**로 나눠 쓴다. 예: 120 → 분류기 → 컨트롤 포트 6 · 컨트롤 포트 54 · 나머지 60(출구가 모은 지점 합을 다 흘릴 때만 '나머지' 갈래에 컨트롤 포트가 없어도 된다. 적게 흘리면 모든 갈래에 컨트롤 포트, 오류 "컨트롤 포트 필요"). 다른 설비 근처로 옮길 때는 거점 안 암관 짝(입구 → 출구)을 쓴다.
         - 액체(청정수·산성 침적물): 30 배수로 깔끔하게, 설비 4대마다 출구 1개 정도로 분류기를 쓴다(필요 출구 = ⌈합계 ÷ 120⌉과 ⌈받는 설비 ÷ 4⌉ 중 큰 값).
    1. 설비를 놓는다: 공정 앞쪽을 위(또는 왼쪽)에, 입력 포트가 공급 쪽을 보게 회전. 줄이 지나갈 2~4칸 간격을 둔다. 형식은 `reference/layout.md`.
-      처음부터 막막하면 `draft`로 자동 초안을 받아 출발점으로 써도 된다(초안은 정답이 아니라 고칠 대상).
+      처음부터 막막하면 `draft`로 자동 초안을 받아 출발점으로 써도 된다(초안은 정답이 아니라 고칠 대상). 초안은 자연채취 출구를 최소로 놓고 `split`과 같은 방식(받는 설비 앞 컨트롤 포트)으로 나누며, 출구 위치·분배 순서를 몇 가지 바꿔 보고 파이프 칸·다리·면적이 가장 작은 안을 고른다. 창고 출력 포트에서 30 미만으로 꺼내는 벨트에는 아이템 컨트롤 포트를 넣는다.
    2. `ports`로 포트 칸을 확인하고, 줄마다 `route ... --add`로 경로를 넣는다. 외부 공급은 `--from edge`(필요하면 `--rate`), 외부 반출은 `--to edge`. 거점 배치의 벨트에서 `edge`는 창고를 뜻하고, 창고 포트 자리를 함께 골라 넣는다.
       같은 품목을 여러 줄로 내면 설비가 줄마다 똑같이 나눈다. 한 줄 용량(벨트 30, 파이프 120 PPM)을 넘으면 나눈다.
       상시 소모(전환기의 식양 기체 6 PPM 등)는 그 설비의 `consume_input` 포트로 따로 넣는다.
+      - **한 출력을 여러 설비에 나눌 때는 `split`**: `--from 설비:포트`(자연채취 출구 `N1:0` 등), `--to 설비:포트=PPM`(여러 번), 받은 만큼 다 받는 '나머지' 갈래 하나는 `=PPM` 없이 적는다. `--total`은 출발점이 흘리는 양(자연채취 출구면 모은 지점 합). 분류기를 줄줄이 놓고, PPM이 적힌 갈래마다 **받는 설비 바로 앞 직선 칸**에 컨트롤 포트를 끼운다(벨트면 물류 분류기·아이템 컨트롤 포트). 출발점·받는 포트에 붙어 있던 줄은 지우고 다시 깐다. 나머지 갈래가 없으면 마지막 갈래에도 컨트롤 포트를 넣는다.
+      - **이미 깐 줄에 유량 제한만 걸 때는 `insert`**: `--line 줄id --rate PPM`, `--near end|start`(받는 쪽/보내는 쪽 끝에 가까운 직선 칸). 앞뒤 2칸이 비어 있는 꺾이지 않은 칸을 찾아 줄을 둘로 나누고(`id`, `id~`) 컨트롤 포트를 끼운다. 그런 칸이 없으면 오류이니 줄을 다시 route한다.
    3. `poles --add`로 전력 기둥을 넣는다.
    4. `validate`를 돌린다. **오류가 있으면** 메시지의 칸과 `→` 뒤 고치는 방법대로 고친다(설비 이동, 줄 다시 찾기, 브릿지, 줄 나누기). 고친 줄은 layout.json에서 지우고 `route`로 다시 받는 것이 가장 빠르다.
    5. **오류가 0이면 층 비교와 "고칠 곳"을 본다.** validate 출력에는 다음이 나온다.

@@ -23,6 +23,8 @@
 | `ports layout.json [--uid U]` | 포트마다 방향, 종류, 묶음 이름, 줄이 닿을 칸(`out_cell`), 연결된 줄 |
 | `route layout.json --from A --to B [--item 품목 --add]` | A/B는 `uid:포트번호`, `x,y`, `edge`(외부)입니다. 기존 설비·줄·빈 포트 앞 칸을 피해 꺾임이 적은 최단 경로를 찾습니다. 같은 종류 줄과 직각이면 브릿지로 건넙니다. `--add`면 줄과 브릿지를 layout에 넣고, 깔 칸 묶음("(5,8)부터 동쪽으로 6칸 → (10,8)")을 출력합니다 |
 | `poles layout.json [--add]` | 전력 범위 밖 설비를 덮는 2×2 빈자리를 탐욕적으로 고릅니다 |
+| `split layout.json --from U:k --to V:k=PPM ... [--to W:k] [--item 품목 --total PPM]` | 한 출력을 분류기 사슬로 여러 설비에 나눕니다. PPM이 적힌 갈래마다 받는 설비 바로 앞 직선 칸에 컨트롤 포트를 끼우고, `=PPM` 없는 '나머지' 갈래는 하나까지 허용합니다. 파이프면 파이프 분류기·파이프 컨트롤 포트, 벨트면 물류 분류기·아이템 컨트롤 포트를 씁니다 |
+| `insert layout.json --line ID --rate PPM [--near end\|start]` | 이미 깐 줄의 꺾이지 않은 칸(앞뒤 2칸이 비어 있는 곳)에 컨트롤 포트를 끼우고 줄을 `ID`, `ID~`로 나눕니다 |
 | `draft request.json` 또는 `draft rates.json --from-rates` | (선택) 자동 초안입니다. 설비 고르기, 배선 계획, 단계별 줄 세우기, A*와 rip-up 경로, 기둥 배치까지 합니다. 검증을 통과한 초안만 내지만 최적이라는 보장은 없습니다 |
 | `guide layout.json` | 게임에서 따라 짓는 건설 안내서(HTML 한 파일) |
 | `render layout.json` | SVG와 좌표표·건설 순서(Markdown) |
