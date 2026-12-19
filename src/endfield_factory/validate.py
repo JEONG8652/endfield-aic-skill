@@ -63,6 +63,9 @@ MAX_COUNT_ID: dict = {}
 CONDUIT_IN = {"udpipe_loader_1", "udpipe_loader_2"}
 CONDUIT_OUT = {"udpipe_unloader_1", "udpipe_unloader_2"}
 NODE_LINK = "정수 노드"
+# 자연채취(재희 님 2026-12-19): 기체 수집기 등으로 모은 자원은 바깥에서 암관으로 들여온다. 바깥 입구는 놓지 않고
+# 거점 안 암관 출구만 둔다(link 없음 또는 "자연채취"). 거점 안에서 서로 잇는 암관만 입구·출구 짝이 필요하다.
+NATURAL_LINK = "자연채취"
 NODE_IN_ITEM, NODE_OUT_ITEM, NODE_RATIO = "오염수", "양정 폐액", 30.0
 # 아래 상한은 노드의 포트 수(입력 3, 출력 1, 파이프 120)에서 옮긴 제안값(재희 님 확인 전)
 # 재희 님 구성(다중 암관 입구 1 = 포트 2, 암관 입구 1 = 포트 1, 암관 출구 1 = 포트 1)과 같음. 확인 2026-12-18
@@ -302,7 +305,8 @@ class Validator:
         lb = self.line_bounds
         self.straddle = []
         for p in self.placed.values():
-            in_ring_ok = (ring and RING_TAG in (p.m.get("region_tags") or []) and p.spec.get("link") != NODE_LINK)
+            # 암관은 무조건 부지 안(재희 님 2026-12-19). 그 밖의 테두리용 설비는 부득이할 때만 테두리에(점수 감점)
+            in_ring_ok = (ring and RING_TAG in (p.m.get("region_tags") or []) and p.m["id"] not in CONDUIT_IN | CONDUIT_OUT)
             if in_ring_ok and W is not None:
                 inside = sum(1 for c in p.cells if 0 <= c[0] < W and 0 <= c[1] < H)
                 if 0 < inside < len(p.cells):
@@ -316,8 +320,8 @@ class Validator:
                 if W is not None and not (0 <= c[0] < W and 0 <= c[1] < H):
                     self.err("영역 밖", f"{self._name(p)} 칸 {c}가 영역({W}×{H}) 밖입니다", p.uid, [c],
                              "설비를 영역 안으로 옮기거나 area 를 넓히세요"
-                             + (f"(경계 밖 테두리 {ring}칸에는 벨트·파이프와 테두리용 설비(양수기·기체 수집기·암관·오염수 처리기·"
-                                f"저장 탱크·분류기·합류기·파이프 컨트롤 포트)만 놓을 수 있고, 정수 노드에 잇는 암관은 부지 안)" if ring else ""))
+                             + (f"(경계 밖 테두리 {ring}칸에는 벨트·파이프와 테두리용 설비(양수기·기체 수집기·오염수 처리기·"
+                                f"저장 탱크·분류기·합류기·파이프 컨트롤 포트)만 놓을 수 있습니다. 암관은 부지 안)" if ring else ""))
                     break
             for c in p.cells & blocked:
                 what = "창고 입출력 라인 칸" if c in self.warehouse else "막힌 칸"
@@ -456,12 +460,16 @@ class Validator:
                          "잇고 둘 다 \"link\": \"정수 노드\"를 적으세요")
         # 거점 안 암관 짝: 같은 link 값의 입구 → 출구(정수 노드 외). 유체 1종, 처리량 = min(입구 포트, 출구 포트) × 120
         self.channels: dict = {}
+        self.natural_out = []
         for p in self.placed.values():
             if p.m["id"] in CONDUIT_IN | CONDUIT_OUT:
                 key = p.spec.get("link")
-                if key is None:
+                if p.m["id"] in CONDUIT_OUT and key in (None, NATURAL_LINK):
+                    self.natural_out.append(p)    # 자연채취 자원이 바깥에서 들어오는 출구(짝 없음)
+                elif key is None:
                     self.err("암관 짝 없음", f"{self._name(p)}에 link 가 없습니다", p.uid, [],
-                             "같은 거점의 암관 입구와 출구에 같은 \"link\" 값(예: \"청정수1\")을 적으세요. 정수 노드면 \"정수 노드\"")
+                             "거점 안에서 잇는 암관이면 입구와 출구에 같은 \"link\" 값(예: \"청정수1\")을, 정수 노드면 \"정수 노드\"를 "
+                             "적으세요. 자연채취 자원은 바깥 입구 없이 암관 출구만 둡니다")
                 elif key != NODE_LINK:
                     ch = self.channels.setdefault(key, {"in": [], "out": []})
                     ch["in" if p.m["id"] in CONDUIT_IN else "out"].append(p)
@@ -732,6 +740,21 @@ class Validator:
                 for ln in by_src.get(p.uid, []):
                     if items and ln["item"] not in items:
                         self.err("품목 불일치", f"{ln['id']}({ln['item']}): 암관 link '{key}'로 오는 것은 {', '.join(sorted(items))}입니다", ln["id"])
+        nat = self._natural_items()
+        for p in getattr(self, "natural_out", []):
+            for ln in by_src.get(p.uid, []):
+                if ln["item"] not in nat:
+                    self.err("자연채취 품목 아님", f"{ln['id']}({ln['item']}): 짝 없는 암관 출구는 자연채취 자원만 들여옵니다"
+                             f"({', '.join(sorted(nat)) or '없음'})", ln["id"], [],
+                             "다른 유체면 거점 안 암관 입구와 같은 link 로 짝을 지으세요")
+                elif "rate" not in ln["spec"]:
+                    self.warn("자연채취 양", f"{ln['id']}({ln['item']}): rate 가 없어 파이프 최대 {fmt(PIPE_PPM)} PPM으로 계산합니다",
+                              ln["id"], [], "들여오는 양을 줄에 \"rate\": PPM 으로 적으세요(지역 채취 상한에 들어감)")
+        if self.base:
+            for ln in lines:
+                if ln["lane"] == "pipe" and ln.get("src") == "external" and ln["item"] in nat:
+                    self.warn("자연채취는 암관으로", f"{ln['id']}({ln['item']}): 거점 배치에서 자연채취 자원은 부지 안 암관 출구로 들여옵니다",
+                              ln["id"], [], "부지 안에 암관 출구(udpipe_unloader_1, link 없음)를 두고 그 출력 포트에서 줄을 시작하세요")
         # 레시피 품목 ↔ 연결 품목
         for p in self.placed.values():
             net = self._net(p)
@@ -903,6 +926,8 @@ class Validator:
             return min(inflow, float(rate)) if rate else inflow
         if mid == PURIFIER_NODE:
             return sum(flow[x["id"]] for x in ins if x["item"] == "오염수") / 30.0
+        if mid in CONDUIT_OUT and p in getattr(self, "natural_out", []):
+            return float(ln["spec"].get("rate", PIPE_PPM))   # 자연채취: 줄의 rate(없으면 파이프 최대)
         if mid in CORES or mid == WH_OUT:
             # 창고에서 꺼냄: 줄의 rate(없으면 벨트 최대)
             return float(ln["spec"].get("rate", BELT_PPM))
@@ -1083,6 +1108,12 @@ class Validator:
         return None
 
     # -- 6. 지역 -------------------------------------------------------------
+    def _natural_items(self) -> set:
+        """자연채취 자원(암관으로 들여올 수 있음): 지역 채취 상한 중 기체 수집기 품목 + 상한 없는 액체."""
+        reg = self.regions.get(self.region) or {}
+        out = {it for it, v in reg.get("extraction_ppm", {}).items() if "기체 수집기" in (v.get("machine") or "")}
+        return out | set(reg.get("unlimited", []))
+
     def _region(self):
         reg = self.regions.get(self.region)
         if reg is None:
@@ -1097,6 +1128,10 @@ class Validator:
                     continue
                 it = r["outputs"][0]["item"]
                 used[it] = used.get(it, 0) + r["outputs"][0]["qty"] * 60 / r["time_s"]
+        flow = getattr(self, "flow", {})
+        for p in getattr(self, "natural_out", []):   # 암관으로 들여온 자연채취 자원
+            for ln in self.by_src.get(p.uid, []):
+                used[ln["item"]] = used.get(ln["item"], 0) + flow.get(ln["id"], 0.0)
         rows = []
         for it, v in sorted(used.items()):
             cap = None if it in unlimited else lim.get(it, {}).get("ppm", 0.0)
@@ -1107,12 +1142,12 @@ class Validator:
 
     # -- 점수 ----------------------------------------------------------------
     SCORE_WEIGHTS = {"area": 1.0, "belt_cells": 1.0, "pipe_cells": 1.0, "bridges": 6.0, "poles": 4.0,
-                     "straddle": 50.0, "target_shortfall_ppm": 100.0}
+                     "straddle": 50.0, "ring": 30.0, "target_shortfall_ppm": 100.0}
 
     def _score(self):
         """배치안 비교용 점수. 오류 0 이 먼저이고, 그다음 cost 가 낮을수록 좋다.
         cost = 사용 면적(모든 설비·줄·기둥을 감싸는 사각형) + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥
-               + 50×부지 경계에 걸친 설비
+               + 50×부지 경계에 걸친 설비 + 30×테두리(부지 밖)에 놓은 설비(부득이할 때만 밖에)
                + 100×목표 미달 PPM(layout 에 "targets" 가 있을 때)."""
         cells = set()
         for p in self.placed.values():
@@ -1139,7 +1174,8 @@ class Validator:
         machines = sum(1 for p in self.placed.values() if p.m["id"] not in BRIDGES and p.m["id"] != POLE)
         pw = self.report.get("power") or {}
         parts = {"area": bbox["w"] * bbox["h"], "belt_cells": belt, "pipe_cells": pipe, "bridges": bridges,
-                 "poles": poles, "straddle": len(getattr(self, "straddle", [])), "target_shortfall_ppm": sum(shortfall.values())}
+                 "poles": poles, "straddle": len(getattr(self, "straddle", [])),
+                 "ring": sum(1 for p in self.placed.values() if self._in_ring(p)), "target_shortfall_ppm": sum(shortfall.values())}
         cost = sum(self.SCORE_WEIGHTS[k] * v for k, v in parts.items())
         utils = [u for uid, u in getattr(self, "util", {}).items()
                  if self.placed.get(uid) and self.placed[uid].recipes]
