@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 from .layout import Plan, Router
-from .validate import BELT_UNDER, BRIDGES, PIPE_OVER, DIRS, FACES, OPP, POLE, WH_IN, WH_OUT, place, validate_layout
+from .validate import BELT_UNDER, BRIDGES, CORES, PIPE_OVER, DIRS, FACES, OPP, POLE, WH_IN, WH_OUT, place, validate_layout
 
 FACE_KO = {"N": "북", "E": "동", "S": "남", "W": "서"}
 
@@ -285,12 +285,13 @@ def add_route(layout: dict, res: dict, item: str, line_id: str | None = None, ra
     if res["to_external"]:
         ln["to"] = "external"
     port = res.get("warehouse_port")
-    if port:   # 창고 포트도 함께 놓는다(창고에서 꺼내는 줄의 rate 는 줄에 적음)
+    if port:   # 창고 포트도 함께 놓는다. 창고 출력 포트는 꺼내는 양을 정할 수 없다(늘 30)
+        if port["id"] == WH_OUT and rate is not None and float(rate) < 30 - 1e-9:
+            raise HelperError("창고 출력 포트는 꺼내는 양을 정할 수 없습니다(늘 30). --rate 없이 깐 뒤 "
+                              "insert --line 줄id --rate 양 으로 아이템 컨트롤 포트를 끼우세요")
         n = sum(1 for m in layout.get("machines", []) if m["id"] == port["id"])
         tag = "창고출력" if port["id"] == WH_OUT else "창고입력"
         layout.setdefault("machines", []).append({"uid": f"{tag}{n + 1}", **port})
-        if port["id"] == WH_OUT and rate is not None:
-            ln["rate"] = rate
     layout.setdefault(kind, []).append(ln)
     n = sum(1 for m in layout.get("machines", []) if m["id"] in BRIDGES)
     have = {(m["x"], m["y"]) for m in layout.get("machines", []) if m["id"] in BRIDGES}
@@ -401,7 +402,11 @@ def split(layout: dict, src: str, targets: list[str], item: str | None = None, t
         if len(items) != 1:
             raise HelperError("품목을 정할 수 없습니다. --item 을 주세요")
         item = items.pop()
-    if total is None:
+    port_src = su in v.placed and v.placed[su].m["id"] in CORES | {WH_OUT}
+    if port_src:        # 창고·코어 출력 포트는 꺼내는 양을 정할 수 없다(늘 줄 최대)
+        if total is not None:
+            raise HelperError("창고·코어 출력 포트는 꺼내는 양을 정할 수 없습니다. --total 없이 쓰고, 양은 갈래의 컨트롤 포트로 정하세요")
+    elif total is None:
         rates = [ln["spec"].get("rate") for ln in old if isinstance(ln.get("src"), tuple) and ln["src"][0].uid == su
                  and ln["spec"].get("rate") is not None]
         total = float(rates[0]) if rates else None
@@ -534,7 +539,7 @@ def main_split(argv=None) -> int:
     ap.add_argument("--to", dest="dst", action="append", required=True,
                     help="받는 포트 'uid:k=PPM'(몫) 또는 'uid:k'(나머지, 하나만). 여러 번")
     ap.add_argument("--item")
-    ap.add_argument("--total", type=float, help="보내는 쪽 줄의 rate(자연채취·창고. 생략하면 기존 줄 값)")
+    ap.add_argument("--total", type=float, help="보내는 쪽 줄의 rate(자연채취 출구. 생략하면 기존 줄 값. 창고·코어 출력 포트는 쓰지 않음)")
     ap.add_argument("-o", "--out", type=Path)
     a = ap.parse_args(argv)
     layout = json.loads(a.layout.read_text(encoding="utf-8"))
