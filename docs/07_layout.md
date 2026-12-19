@@ -11,15 +11,15 @@
    - `ports`로 포트 칸을 확인합니다.
    - 줄마다 `route ... --add`로 경로를 넣습니다.
    - `poles --add`로 전력 기둥을 넣습니다.
-3. `validate`를 돌립니다. 오류마다 문제 칸(`cells`)과 고치는 방법(`hint`)이 나오고, 점수 `cost`도 나옵니다.
-4. 오류가 0이 될 때까지 고칩니다. 그다음 cost를 낮추는 수정을 한두 개씩 시도해서, 내려가면 받아들이고 아니면 되돌립니다.
-5. 다음 중 하나면 멈춥니다: 연속 3번 고쳐도 cost가 내려가지 않음, 또는 10번 반복함.
+3. `validate`를 돌립니다. 오류마다 문제 칸(`cells`)과 고치는 방법(`hint`)이 나옵니다. 층 비교, 효율(면적 배율·활용률·줄 배율), 고칠 곳 목록·글자 지도, 참고 점수 `cost`도 나옵니다.
+4. 오류가 0이 될 때까지 고칩니다. 그다음 고칠 곳 목록의 위 항목부터 하나씩 고치고, `validate 새안 --prev 이전안`이 "나아짐"이면 받아들이고 아니면 되돌립니다(층 비교, 2026-12-19).
+5. 다음 중 하나면 멈춥니다: 고칠 곳이 없음, 연속 3번 고쳐도 나아지지 않음, 또는 10번 반복함.
 6. 최종 배치로 `guide`를 만들어 건설 안내서(HTML)를 전달합니다.
 
 ## 도구
 | 명령 | 하는 일 |
 | --- | --- |
-| `validate layout.json [--json]` | 오류·경고마다 `code`, `msg`, `where`, `cells`, `hint`. 점수 `score` 포함: `cost`, `parts`, `bbox`, `outputs_ppm`, `inputs_ppm`, `shortfall_ppm`, `min_util`, `power_margin` |
+| `validate layout.json [--json] [--prev 이전.json]` | 오류·경고마다 `code`, `msg`, `where`, `cells`, `hint`. 피드백 `report.feedback`(층·효율·고칠 곳·글자 지도), `--prev`면 비교. 점수 `score` 포함: `tiers`, `cost`, `parts`, `bbox`, `outputs_ppm`, `inputs_ppm`, `shortfall_ppm`, `min_util`, `power_margin` |
 | `ports layout.json [--uid U]` | 포트마다 방향, 종류, 묶음 이름, 줄이 닿을 칸(`out_cell`), 연결된 줄 |
 | `route layout.json --from A --to B [--item 품목 --add]` | A/B는 `uid:포트번호`, `x,y`, `edge`(외부)입니다. 기존 설비·줄·빈 포트 앞 칸을 피해 꺾임이 적은 최단 경로를 찾습니다. 같은 종류 줄과 직각이면 브릿지로 건넙니다. `--add`면 줄과 브릿지를 layout에 넣고, 깔 칸 묶음("(5,8)부터 동쪽으로 6칸 → (10,8)")을 출력합니다 |
 | `poles layout.json [--add]` | 전력 범위 밖 설비를 덮는 2×2 빈자리를 탐욕적으로 고릅니다 |
@@ -28,7 +28,9 @@
 | `render layout.json` | SVG와 좌표표·건설 순서(Markdown) |
 
 ### 점수
-`cost = 사용 면적(bbox) + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥 + 50×부지 경계에 걸친 설비 + 100×목표 미달 PPM`
+비교 기준은 층 비교입니다(`score.tiers`): 오류 → 목표 미달 PPM → 규칙 감점 → 면적 → 줄 칸 → 다리·기둥. 위층이 같을 때만 아래층을 봅니다.
+
+참고값: `cost = 사용 면적(bbox) + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥 + 50×부지 경계에 걸친 설비 + 30×테두리 설비 + 50×테두리 암관 + 2×명회로 영역 낭비 칸 + 100×목표 미달 PPM`
 
 목표는 layout의 `"targets": {"품목": PPM}`에 적습니다. 오류가 0이 되는 것이 먼저입니다.
 

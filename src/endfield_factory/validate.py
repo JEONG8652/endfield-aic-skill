@@ -237,6 +237,9 @@ class Validator:
         self._environments()
         self._region()
         self._score()
+        from . import feedback as FB    # 고칠 곳 목록·층 비교(재희 님 2026-12-19 1단계)
+        self.report["score"]["tiers"] = FB.tiers(self.report["score"])
+        self.report["feedback"] = FB.build(self)
         errors = [i for i in self.issues if i.level == "error"]
         return {"ok": not errors, "errors": [i.__dict__ for i in errors],
                 "warnings": [i.__dict__ for i in self.issues if i.level == "warn"],
@@ -1258,6 +1261,9 @@ def render_text(res: dict) -> str:
             L.append("  창고로 들어감(반출): " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["outputs_ppm"].items()))
         if sc["inputs_ppm"]:
             L.append("  창고에서 나옴(공급): " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["inputs_ppm"].items()))
+    if rep.get("feedback"):
+        from . import feedback as FB
+        L.extend(FB.render(rep["feedback"]))
     if rep.get("power"):
         pw = rep["power"]
         L.append(f"전력: 소비 {fmt(pw['demand'])} / 발전 {fmt(pw['generated'])}")
@@ -1277,14 +1283,23 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="efcli validate", description="배치 검증기")
     ap.add_argument("layout", type=Path)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--prev", type=Path, help="이전 시도 layout.json: 층마다 변화, 움직인 설비, 길이가 바뀐 줄을 함께 보여 줌")
     a = ap.parse_args(argv)
     layout = json.loads(a.layout.read_text(encoding="utf-8"))
     res = validate_layout(layout)
     res.pop("_validator", None)
+    cmp_lines = []
+    if a.prev:
+        from . import feedback as FB
+        prev_layout = json.loads(a.prev.read_text(encoding="utf-8"))
+        prev = validate_layout(prev_layout)
+        prev.pop("_validator", None)
+        cmp_lines = FB.compare(res, prev, layout, prev_layout)
+        res["compare"] = cmp_lines
     if a.json:
         print(json.dumps(res, ensure_ascii=False, indent=1, default=list))
     else:
-        sys.stdout.write(render_text(res))
+        sys.stdout.write(render_text(res) + "".join(x + "\n" for x in cmp_lines))
     return 0 if res["ok"] else 1
 
 
