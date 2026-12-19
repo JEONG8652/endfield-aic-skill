@@ -94,7 +94,7 @@ class TestRender(unittest.TestCase):
         self.assertIn("암관 입구", s)
 
     def test_output_port_items(self):
-        """창고 출력 포트·코어 출력 포트: 꺼내는 품목을 그림(딱지·정보)·건설 순서·안내서에 적는다."""
+        """창고 출력 포트·코어 출력 포트: 꺼내는 품목을 그림(딱지·정보)·건설 순서·안내서에 적는다(양은 정할 수 없어 품목만)."""
         from endfield_factory import guide as G
         layout = json.loads((ROOT / "tests" / "data" / "output_ports.json").read_text(encoding="utf-8"))
         res = V.validate_layout(layout)
@@ -103,15 +103,16 @@ class TestRender(unittest.TestCase):
         core = v.placed["코어"]
         outs = R.port_outputs(v, core)
         self.assertEqual([(nm, d) for _, nm, d in outs],
-                         [("서쪽 1번", {"오리지늄 광물": 30.0}), ("서쪽 2번", {"페리움 광석": 30.0})])
+                         [("서쪽 1번", ["오리지늄 광물"]), ("서쪽 2번", ["페리움 광석"])])
         s = R.svg(v, res, "출력 포트")
-        self.assertIn(">오리지늄 광물 30</text>", s)        # 코어 출력 포트 딱지
-        self.assertIn("서쪽 2번 → 페리움 광석 30 PPM", s)    # 누르면 나오는 정보
+        self.assertIn(">오리지늄 광물</text>", s)           # 코어 출력 포트 딱지(양은 정할 수 없어 품목만)
+        self.assertIn("서쪽 2번 → 페리움 광석", s)           # 누르면 나오는 정보
+        self.assertNotIn("페리움 광석 30", s)
         wh = [p for p in v.placed.values() if p.m["id"] == V.WH_OUT]
         self.assertTrue(wh)
-        self.assertEqual(R.outputs_text(v, wh[0]), f"{next(iter(R.port_outputs(v, wh[0])[0][2]))} 30 PPM")
+        self.assertEqual(R.outputs_text(v, wh[0]), R.port_outputs(v, wh[0])[0][2][0])
         order = {o["uid"]: o for o in R.build_order(v)}
-        self.assertIn("꺼냄: 서쪽 1번 → 오리지늄 광물 30 PPM; 서쪽 2번 → 페리움 광석 30 PPM", order["코어"]["extra"])
+        self.assertIn("꺼냄: 서쪽 1번 → 오리지늄 광물; 서쪽 2번 → 페리움 광석", order["코어"]["extra"])
         steps = {st["k"]: st for st in G.steps(v)}
         self.assertTrue(any("출력 포트 서쪽 1번" in b for b in steps["m:코어"]["body"]))
         self.assertIn(" — ", steps[f"m:{wh[0].uid}"]["title"])

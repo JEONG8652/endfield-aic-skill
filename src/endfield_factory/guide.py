@@ -72,14 +72,14 @@ def steps(v: V.Validator) -> list[dict]:
                     body.append(ex)
             mid = p.m["id"]
             if mid == V.WH_OUT:
-                body.append(f"게임에서 이 포트의 출력 품목을 설정: {R.outputs_text(v, p) or '-'} (창고 입출력 라인에 붙임)")
+                body.append(f"게임에서 이 포트의 출력 품목을 설정: {R.outputs_text(v, p) or '-'} (창고 입출력 라인에 붙임. "
+                            "포트는 늘 30으로 내보내고, 적게 꺼낼 때는 줄의 아이템 컨트롤 포트가 양을 정함)")
             elif mid == V.WH_IN:
                 body.append("받은 것을 창고로 넣음(창고 입출력 라인에 붙임)")
             elif mid in V.CORES:
                 body.append("원래 있는 코어(뺄 수 없음). 입력 포트로 받은 것은 창고로, 출력 포트는 창고에서 꺼냄")
                 for k, nm, d in R.port_outputs(v, p):
-                    body.append(f"출력 포트 {nm}(칸 {tuple(p.ports[k]['out_cell'])} 쪽) 품목 설정: "
-                                + ", ".join(f"{it} {V.fmt(f)} PPM" for it, f in d.items()))
+                    body.append(f"출력 포트 {nm}(칸 {tuple(p.ports[k]['out_cell'])} 쪽) 품목 설정: {', '.join(d)}")
             elif mid == V.STASH:
                 body.append("전력이 연결되면 받은 것을 창고로 원격 전송(창고에서 받지는 못함). 생산품 1종에 저장함 1개")
             elif mid in V.CONDUIT_IN | V.CONDUIT_OUT:
@@ -92,7 +92,7 @@ def steps(v: V.Validator) -> list[dict]:
                     body.append(f"암관 link '{link}': 같은 link의 {'출구' if mid in V.CONDUIT_IN else '입구'}로 유체가 건너감")
             title = f"{s['what']} {p.uid}"
             if mid == V.WH_OUT and R.port_outputs(v, p):    # 목록에서 바로 보이게 꺼내는 품목을 제목에
-                title += " — " + "·".join(it for _, _, d in R.port_outputs(v, p) for it in d)
+                title += " — " + "·".join(it for _, _, items in R.port_outputs(v, p) for it in items)
             out.append({"k": f"m:{p.uid}", "kind": "설비", "title": title, "body": body})
     # 어느 줄에도 안 나온 브릿지
     for c, p in bridges.items():
