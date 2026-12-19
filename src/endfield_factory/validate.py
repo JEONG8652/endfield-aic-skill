@@ -1296,6 +1296,20 @@ class Validator:
                 return [x for y in self.by_src.get(q.uid, []) for x in open_paths(y, depth + 1)]
             return [ln["id"]]
 
+        # 창고 출력 포트·코어 출력도 벨트 최대(30)로 흘리려 한다(재희 님 2026-12-19 "창고도 필수로")
+        for p in self.placed.values():
+            if p.m["id"] not in {WH_OUT} | CORES:
+                continue
+            for ln in self.by_src.get(p.uid, []):
+                cap = BELT_PPM if ln["lane"] == "belt" else PIPE_PPM
+                f = flow.get(ln["id"], 0.0)
+                if f >= cap - 1e-6:
+                    continue
+                bad = open_paths(ln)
+                if bad:
+                    self.err("컨트롤 포트 필요", f"{ln['item']}: {self._name(p)}는 {fmt(cap)} PPM을 다 흘리려 합니다. "
+                             f"{fmt(f)} PPM만 꺼내려면 받는 쪽 길마다 아이템 컨트롤 포트가 있어야 합니다(없는 줄: {', '.join(bad)})",
+                             p.uid, [], "아이템 컨트롤 포트(rate = 꺼낼 양)를 줄 중간 직선 칸에 넣으세요")
         for p in getattr(self, "natural_out", []):
             m = out_max.get(p.uid, PIPE_PPM)
             for ln in self.by_src.get(p.uid, []):

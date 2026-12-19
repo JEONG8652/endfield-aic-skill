@@ -132,6 +132,22 @@ class LayoutTest(unittest.TestCase):
         with self.assertRaises(L.LayoutError):    # 무릉성에는 식양 기체 채취 지점이 없다
             L.auto_layout({"region": "무릉", "base": "무릉성", "machines": [{"recipe": "고체-기체 전환기:식양 기체>식양", "count": 1}]})
 
+    def test_warehouse_out_admission(self):
+        """창고 출력 포트는 벨트 최대(30)로 흘리려 하므로 적게 꺼내는 줄에 아이템 컨트롤 포트(재희 님 2026-12-19 "창고도 필수로")."""
+        r = {"region": "무릉", "base": "무릉성", "name": "t",
+             "machines": [{"recipe": "분쇄기:야침>야침 가루", "count": 1, "util": 0.4}]}
+        lay, _ = L.auto_layout(r)
+        res = validate_layout(lay)
+        self.assertTrue(res["ok"], [e["msg"] for e in res["errors"]])
+        adm = [m for m in lay["machines"] if m["id"] == "log_admission"]
+        self.assertEqual(len(adm), 1)
+        self.assertLess(adm[0]["rate"], 30)
+        bad = json.loads(json.dumps(lay, ensure_ascii=False))
+        for m in bad["machines"]:
+            if m["id"] == "log_admission":
+                m.pop("rate")          # 통과 속도가 없으면 제한하지 못함
+        self.assertIn("컨트롤 포트 필요", {e["code"] for e in validate_layout(bad)["errors"]})
+
     def test_deterministic(self):
         a, _ = L.auto_layout(req("canyon_battery_6"))
         b, _ = L.auto_layout(req("canyon_battery_6"))

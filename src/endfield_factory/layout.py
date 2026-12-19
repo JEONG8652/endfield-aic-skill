@@ -787,7 +787,8 @@ def layout_unit(insts, plans, machines, recipes, region, gx, gy, area=None, n_ca
     time_cap 은 비정상적으로 오래 걸릴 때만 끊는 안전장치."""
     if n_candidates is None:
         n_candidates = max(6, min(40, 600 // max(1, len(plans))))
-    top = 2 if port_row is None else port_row + 3
+    # 거점: 창고 포트와 설비 사이에 3칸(창고 출력 줄 직선 칸에 아이템 컨트롤 포트를 끼울 자리, 재희 님 2026-12-19)
+    top = 2 if port_row is None else port_row + 4
     blocked = set()
     for b in (area or {}).get("blocked", []):
         blocked |= {(x, y) for x in range(b["x"], b["x"] + b.get("w", 1)) for y in range(b["y"], b["y"] + b.get("h", 1))}
@@ -1266,14 +1267,47 @@ def _natural_detour(lay, m, mid, occ, path, port_row, W, H, n, ln) -> bool:
     return False
 
 
+def insert_admission(lay: dict, machines: dict, ln: dict, rate: float, mid: str, uid: str) -> None:
+    """줄 ln 의 직선 칸 하나에 컨트롤 포트(mid)를 끼우고 줄을 앞뒤 둘로 나눈다(재희 님 2026-12-19: 컨트롤 포트는 줄 중간
+    직선 구간 어디든, 앞뒤 끝이면 보기 좋음). 받는 쪽 끝에 가까운 칸부터 본다. 둘째 줄 id 는 '<id>~'."""
+    path = [tuple(c) for c in ln["path"]]
+    m = machines[mid]
+    occ = _occupied(lay, machines, skip=ln, fronts=False)
+    kind = "belts" if m["ports"][0]["lane"] == "belt" else "pipes"
+    same = set()
+    for x in lay.get(kind, []):
+        if x is not ln:
+            same |= {tuple(c) for c in x["path"]}
+    for i in range(len(path) - 2, 0, -1):
+        a, c, b = path[i - 1], path[i], path[i + 1]
+        if (a[0] - c[0], a[1] - c[1]) != (c[0] - b[0], c[1] - b[1]) or c in occ or c in same:
+            continue
+        for rot in (0, 90, 180, 270):
+            p = place("o", m, {"x": c[0], "y": c[1], "rot": rot})
+            ins = [q for q in p.ports if q["dir"] == "input"]
+            outs = [q for q in p.ports if q["dir"] == "output"]
+            if tuple(ins[0]["out_cell"]) == a and tuple(outs[0]["out_cell"]) == b:
+                lay["machines"].append({"uid": uid, "id": mid, "x": c[0], "y": c[1], "rot": rot, "rate": rate})
+                tail = {k: v for k, v in ln.items() if k not in ("id", "path", "from", "rate")}
+                tail.update(id=f"{ln['id']}~", path=[list(x) for x in path[i + 1:]])
+                for k in ("to",):
+                    ln.pop(k, None)
+                ln["path"] = [list(x) for x in path[:i]]
+                lay[kind].append(tail)
+                return
+    raise LayoutError(f"{ln['id']}: 컨트롤 포트를 끼울 직선 칸이 없습니다")
+
+
 def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int, natural: set = frozenset(),
                      gas: set = frozenset()) -> None:
     """초안의 외부 벨트를 창고 포트로 바꾸고(무릉은 라인도 깔고), 자연채취 파이프를 암관 출구로 바꾸고, 코어를 빈 자리에 놓는다."""
     ms = lay["machines"]
     xs = []
     n_in = n_out = 0
+    wh_out_lines = []
     for ln in lay["belts"]:
         if ln.get("from") == "external":
+            wh_out_lines.append(ln)
             x, y = ln["path"][0]
             n_out += 1
             ms.append({"uid": f"창고출력{n_out}", "id": WH_OUT, "x": x - 1, "y": port_row, "rot": 0})
@@ -1299,6 +1333,11 @@ def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int, natur
             raise LayoutError("창고 입출력 라인이 부지 폭이나 기초 장치 상한을 넘습니다")
     if natural and base.get("region") == "무릉":
         attach_natural(lay, machines, port_row, natural, gas, base.get("natural_gas"))
+    # 창고 출력 포트는 벨트 최대(30)로 흘리려 하므로 적게 꺼내는 줄은 아이템 컨트롤 포트로 막는다(재희 님 2026-12-19 "창고도 필수로")
+    for k, ln in enumerate(wh_out_lines):
+        r = float(ln.get("rate", BELT_PPM))
+        if r < BELT_PPM - 1e-9:
+            insert_admission(lay, machines, ln, r, "log_admission", f"창고조절{k + 1}")
     # 코어(9×9): 부지 안 빈 자리(오른쪽 아래부터)
     core = base.get("core")
     if not core:
