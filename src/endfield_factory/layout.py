@@ -426,8 +426,10 @@ def place_rows(rows, machines, gx, gy, top, side):
 # ---------------------------------------------------------------------------
 
 class Router:
-    def __init__(self, W, H, blocked, pipe_over=(), x0=0, y0=0):
+    def __init__(self, W, H, blocked, pipe_over=(), x0=0, y0=0, belt_under=(), belt_box=None):
         self.W, self.H = W, H
+        self.belt_under = set(belt_under)  # 벨트만 지날 수 있는 막힌 칸(파이프 컨트롤 포트: 다리 없음)
+        self.belt_box = belt_box           # 벨트가 갈 수 있는 사각형 (x0, y0, x1, y1): 거점 부지(테두리 제외)
         self.x0, self.y0 = x0, y0         # 격자 왼쪽 위(거점 테두리를 쓰면 음수)
         self.blocked = set(blocked)
         self.pipe_over = set(pipe_over)   # 파이프만 지날 수 있는 막힌 칸(벨트 물류 설비)
@@ -462,7 +464,11 @@ class Router:
         return r is not None and r != plan.id and self.reserved_lane.get(c, plan.lane) == plan.lane
 
     def is_blocked(self, c, plan):
-        return c in self.blocked and not (plan.lane == "pipe" and c in self.pipe_over)
+        if plan.lane == "belt" and self.belt_box and not (self.belt_box[0] <= c[0] < self.belt_box[2]
+                                                         and self.belt_box[1] <= c[1] < self.belt_box[3]):
+            return True     # 벨트는 거점 부지 밖(테두리)으로 못 나간다(재희 님 2026-12-19)
+        return c in self.blocked and not ((plan.lane == "pipe" and c in self.pipe_over)
+                                          or (plan.lane == "belt" and c in self.belt_under))
 
     def other_bridge(self, c, lane):
         """칸 c 가 지나갈 수 없는 다른 종류의 브릿지 칸인가. 파이프는 벨트 칸 어디든 지날 수 있고(브릿지 포함),
@@ -1006,7 +1012,9 @@ def attach_natural(lay: dict, machines: dict, port_row: int, natural: set, gas: 
                 bins.append({"lines": [ln], "ppm": r})
         bins = [b for b in bins if b["lines"]]
         for b in bins:
-            ok = len(b["lines"]) > 1 and all(isinstance(dst.get(ln["id"]), tuple) for ln in b["lines"])
+            # 파이프는 최대 유량으로 흘리려 하므로(재희 님 2026-12-19) 묶음 최대보다 적게 쓰면 마지막 갈래도 컨트롤 포트로 막는다
+            b["limit"] = b["ppm"] < b.get("cap", PIPE_PPM) - 1e-9
+            ok = (len(b["lines"]) > 1 or b["limit"]) and all(isinstance(dst.get(ln["id"]), tuple) for ln in b["lines"])
             if ok:
                 done = False
                 for open_area in (False, True):
@@ -1125,7 +1133,16 @@ def _natural_chain(lay, machines, port_row, item, b, dst, n, Hp, open_area=False
     for i, (ln, end, cell, r) in enumerate(ends):
         rate = total if i == 0 else None
         if i == len(ends) - 1:
-            link(prev, end, ln["id"], rate)
+            if not b.get("limit"):
+                link(prev, end, ln["id"], rate)
+                break
+            a_uid = f"자연조절{tag}-{i + 1}"
+
+            def put_last(sp, a_uid=a_uid, r=r, end=end, ln=ln, prev=prev, rate=rate, i=i):
+                lay["machines"].append({"uid": a_uid, "id": NAT_ADM, "rate": r, **sp})
+                link(prev, f"{a_uid}:0", f"{item}조절{tag}-{i + 1}", rate)
+                link(f"{a_uid}:1", end, ln["id"])
+            attempt(_free_spots(lay, machines, NAT_ADM, cell, port_row, limit=30), put_last)
             break
         s_uid, a_uid = f"자연분배{tag}-{i + 1}", f"자연조절{tag}-{i + 1}"
 

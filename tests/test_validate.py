@@ -239,9 +239,12 @@ class TestPurifierNode(unittest.TestCase):
     def test_ring_machines(self):
         base = {"region": "무릉", "base": "무릉성", "belts": [], "pipes": [], "poles": []}
         for mid in ("gas_pump_1", "liquid_cleaner_1", "liquid_storager_1", "gas_storager_1",
-                    "log_splitter", "pipe_converger", "pipe_admission", "water_pump_1"):
+                    "pipe_splitter", "pipe_converger", "pipe_admission", "water_pump_1"):
             L = dict(base, machines=[{"uid": "A", "id": mid, "x": 2, "y": -6}])
             self.assertNotIn("영역 밖", codes(run(L)), mid)
+        for mid in ("log_splitter", "log_converger", "log_connector", "log_admission"):    # 벨트용 설비는 부지 안에만
+            L = dict(base, machines=[{"uid": "A", "id": mid, "x": 2, "y": -6}])
+            self.assertIn("영역 밖", codes(run(L)), mid)
         L = dict(base, machines=[{"uid": "A", "id": "furnance_1", "x": 2, "y": -6}])
         self.assertIn("영역 밖", codes(run(L)))
         # 테두리 설비는 전력 범위를 보지 않음(소비 전력은 수지에 포함)
@@ -353,6 +356,23 @@ class TestPurifierNode(unittest.TestCase):
         self.assertTrue(run(lay([80], item="비활성 기체", base="무릉성"))["ok"])
         res = run(lay([30, 30], item="청정수"))  # 액체도 받는 설비가 없으면 1개로 충분
         self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 1)
+
+    def test_belt_rules(self):
+        """벨트는 부지 밖(테두리 포함) 금지, 파이프 컨트롤 포트 밑은 지날 수 있음(재희 님 2026-12-19)."""
+        L = {"region": "무릉", "base": "무릉성", "pipes": [], "poles": [],
+             "machines": [{"uid": "코어", "id": "sp_hub_1", "x": 60, "y": 60},
+                          {"uid": "P", "id": "pipe_admission", "x": 10, "y": 10, "rate": 6}],
+             "belts": [{"id": "b", "item": "적동 광석", "path": [[9, 10], [10, 10], [11, 10]]}]}
+        cs = codes(run(L))
+        self.assertNotIn("겹침", cs)
+        L["machines"][1]["id"] = "pipe_splitter"
+        self.assertIn("겹침", codes(run(L)))
+        L["machines"] = L["machines"][:1]
+        L["belts"] = [{"id": "b", "item": "적동 광석", "path": [[3, 0], [3, -1]]}]
+        self.assertIn("벨트 부지 밖", codes(run(L)))
+        L["belts"] = []
+        L["pipes"] = [{"id": "p", "item": "청정수", "path": [[3, 0], [3, -1]]}]
+        self.assertNotIn("영역 밖", codes(run(L)))
 
     def test_splitter_water_filling(self):
         """분류기: 컨트롤 포트로 막힌 줄의 남는 몫은 다른 줄로(120 → 6, 54, 60)."""

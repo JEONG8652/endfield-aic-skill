@@ -48,6 +48,11 @@ BRIDGES = {"log_connector", "pipe_connector"}
 # 파이프가 위로 지나갈 수 있는 벨트 물류 설비(분배기·합류기·브릿지·컨트롤 포트). 재희 님 확인 2026-12-18: "벨트 칸 전부 됨"
 PIPE_OVER = {"log_splitter", "log_converger", "log_connector", "log_admission"}
 ADMISSIONS = {"log_admission", "pipe_admission"}
+# 벨트는 거점 부지 밖(테두리 포함)으로 절대 못 나가고, 벨트용 설비도 부지 안에만(재희 님 2026-12-19 "벨트 설비도 안에만").
+# 파이프는 테두리까지 나갈 수 있다.
+BELT_INNER_ONLY = {"log_splitter", "log_converger", "log_connector", "log_admission"}
+# 파이프 컨트롤 포트는 다리가 없어 그 밑으로 벨트가 지날 수 있다(재희 님 2026-12-19)
+BELT_UNDER = {"pipe_admission"}
 LOGISTIC_NODES = SPLITTERS | CONVERGERS | ADMISSIONS
 SPAWNERS = {"magic_spawner_1", "magic_spawner_2"}
 VAPORIZER = "vaporizer_1"
@@ -314,6 +319,7 @@ class Validator:
             # 테두리용 설비는 부득이할 때만 테두리에(점수 감점: 설비 30, 암관 50 — 재희 님 2026-12-19)
             # 정수 노드에 잇는 암관은 부지 안에만(재희 님 2026-12-18 "안에 놔" = 부지 안, 2026-12-19 확인)
             in_ring_ok = bool(ring and RING_TAG in (p.m.get("region_tags") or [])
+                              and p.m["id"] not in BELT_INNER_ONLY
                               and not (p.m["id"] in CONDUIT_IN | CONDUIT_OUT and p.spec.get("link") == NODE_LINK))
             if ring and W is not None and INNER_BAN_TAG in (p.m.get("region_tags") or []):
                 inner = sorted(c for c in p.cells if 0 <= c[0] < W and 0 <= c[1] < H)
@@ -334,7 +340,8 @@ class Validator:
                     self.err("영역 밖", f"{self._name(p)} 칸 {c}가 영역({W}×{H}) 밖입니다", p.uid, [c],
                              "설비를 영역 안으로 옮기거나 area 를 넓히세요"
                              + (f"(경계 밖 테두리 {ring}칸에는 벨트·파이프와 테두리용 설비(양수기·기체 수집기·암관·오염수 처리기·"
-                                f"저장 탱크·분류기·합류기·파이프 컨트롤 포트)만 놓을 수 있습니다. 정수 노드에 잇는 암관은 부지 안)" if ring else ""))
+                                f"저장 탱크·파이프 분류기·파이프 합류기·파이프 컨트롤 포트)만 놓을 수 있습니다. 벨트용 설비와 정수 노드에 잇는 암관은 부지 안)"
+                                if ring else ""))
                     break
             for c in p.cells & blocked:
                 what = "창고 입출력 라인 칸" if c in self.warehouse else "막힌 칸"
@@ -367,6 +374,11 @@ class Validator:
                     self.err("경로 중복 칸", f"{lid}가 같은 칸을 두 번 지납니다", lid)
                 lb = self.line_bounds
                 for c in path:
+                    if lane == "belt" and base and not (0 <= c[0] < base["size"]["w"] and 0 <= c[1] < base["size"]["h"]):
+                        self.err("벨트 부지 밖", f"{lid} 칸 {c}가 부지({base['size']['w']}×{base['size']['h']}) 밖입니다. "
+                                 "벨트는 테두리로도 나갈 수 없습니다", lid, [c],
+                                 "벨트는 부지 안으로만 돌리세요(파이프는 테두리까지 갈 수 있음)")
+                        break
                     if lb is not None and not (lb[0] <= c[0] < lb[2] and lb[1] <= c[1] < lb[3]):
                         self.err("영역 밖", f"{lid} 칸 {c}가 영역 밖입니다"
                                  + (f"(거점 부지 + 테두리 {ring}칸: x {lb[0]}..{lb[2] - 1}, y {lb[1]}..{lb[3] - 1})" if base else ""),
@@ -381,6 +393,8 @@ class Validator:
                     holder = occ.get(c)
                     if holder and lane == "pipe" and holder.m["id"] in PIPE_OVER:
                         holder = None  # 파이프는 벨트 물류 설비 위를 지날 수 있다
+                    if holder and lane == "belt" and holder.m["id"] in BELT_UNDER:
+                        holder = None  # 벨트는 파이프 컨트롤 포트 밑을 지날 수 있다
                     if holder and holder.m["id"] not in BRIDGES:
                         extra = (" (파이프 분류기·합류기는 다리가 있어 벨트와도 겹칠 수 없음)"
                                  if holder.m["id"] in {"pipe_splitter", "pipe_converger"} else "")
@@ -1212,8 +1226,11 @@ class Validator:
                 d["ppm"] += flow.get(ln["id"], 0.0)
         self.natural_excess = 0
         rows = []
+        out_max: dict = {}      # 출구 uid → 그 출구가 흘리려는 양(묶음 PPM, 없으면 파이프 최대)
         for it, d in sorted(by_item.items()):
             n = len(d["outlets"])
+            for uid in d["outlets"]:
+                out_max[uid] = PIPE_PPM
             need = max(1, math.ceil(d["ppm"] / PIPE_PPM - 1e-9))
             users = sum(1 for q in self.placed.values() if any(io["item"] == it for r in q.recipes for io in r["inputs"]))
             row = {"item": it, "outlets": n, "need": need, "ppm": round(d["ppm"], 4), "users": users}
@@ -1235,6 +1252,7 @@ class Validator:
                              "묶음마다 암관 1개. 분류기·컨트롤 포트로 나눠 쓰세요")
                 else:
                     for (uid, f), c in zip(outs, caps):
+                        out_max[uid] = c
                         if f > c + 1e-6:
                             self.err("암관 채취량", f"{it}: 자연채취 출구 {uid} {fmt(f)} PPM > 짝지은 채취 묶음 {fmt(c)} PPM"
                                      f"({bname} 묶음 {'·'.join(fmt(x) for x in caps)})", uid, [])
@@ -1254,6 +1272,35 @@ class Validator:
                           + ("" if it in gas else f", 받는 설비 {users}대") + ")",
                           ", ".join(sorted(d["outlets"])), [], how)
         self.report["natural_outlets"] = rows
+        self._limit_check(out_max)
+
+    def _limit_check(self, out_max: dict):
+        """파이프·벨트는 기본적으로 최대 유량으로 흘리려 한다(재희 님 2026-12-19). 자연채취 출구가 제 최대(묶음 PPM,
+        없으면 120)보다 적게 흘려야 하면, 출구에서 받는 설비로 가는 모든 길이 컨트롤 포트(통과 속도)를 거쳐야 한다."""
+        flow = getattr(self, "flow", {})
+
+        def open_paths(ln, depth=0):
+            d = ln.get("dst")
+            if not isinstance(d, tuple) or depth > 32:
+                return []
+            q = d[0]
+            if q.m["id"] in ADMISSIONS and q.spec.get("rate"):
+                return []
+            if q.m["id"] in SPLITTERS | CONVERGERS:
+                return [x for y in self.by_src.get(q.uid, []) for x in open_paths(y, depth + 1)]
+            return [ln["id"]]
+
+        for p in getattr(self, "natural_out", []):
+            m = out_max.get(p.uid, PIPE_PPM)
+            for ln in self.by_src.get(p.uid, []):
+                f = flow.get(ln["id"], 0.0)
+                if f >= m - 1e-6:
+                    continue
+                bad = open_paths(ln)
+                if bad:
+                    self.err("컨트롤 포트 필요", f"{ln['item']}: 자연채취 출구 {p.uid}는 {fmt(m)} PPM을 다 흘리려 합니다. "
+                             f"{fmt(f)} PPM으로 줄이려면 받는 쪽 길마다 파이프 컨트롤 포트가 있어야 합니다(없는 줄: {', '.join(bad)})",
+                             p.uid, [], "파이프 컨트롤 포트(rate = 그 설비 몫)를 줄 중간 직선 칸에 넣으세요. 줄 앞뒤 끝에 두면 보기 좋습니다")
 
     # -- 점수 ----------------------------------------------------------------
     SCORE_WEIGHTS = {"area": 1.0, "belt_cells": 1.0, "pipe_cells": 1.0, "bridges": 6.0, "poles": 4.0,

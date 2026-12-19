@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 from .layout import Plan, Router
-from .validate import BRIDGES, PIPE_OVER, DIRS, FACES, OPP, POLE, WH_IN, WH_OUT, place, validate_layout
+from .validate import BELT_UNDER, BRIDGES, PIPE_OVER, DIRS, FACES, OPP, POLE, WH_IN, WH_OUT, place, validate_layout
 
 FACE_KO = {"N": "북", "E": "동", "S": "남", "W": "서"}
 
@@ -119,19 +119,21 @@ def _router(layout: dict, v, keep_free=()):
     for ln in v.lines:
         cells |= set(ln["path"])
     W, H = _dims(layout, v, cells)
-    blocked, pipe_over = set(), set()
+    blocked, pipe_over, belt_under = set(), set(), set()
     for p in v.placed.values():
         if p.m["id"] not in BRIDGES:
             blocked |= p.cells
             if p.m["id"] in PIPE_OVER:
                 pipe_over |= p.cells
+            if p.m["id"] in BELT_UNDER:
+                belt_under |= p.cells
     blocked |= set(v.blocked)
     ring = v.ring if v.base else 0
     if v.base:   # 거점: 벨트·파이프는 경계 밖 테두리까지 갈 수 있다
         bw, bh = v.base["size"]["w"], v.base["size"]["h"]
-        r = Router(bw + 2 * ring, bh + 2 * ring, blocked, pipe_over, -ring, -ring)
+        r = Router(bw + 2 * ring, bh + 2 * ring, blocked, pipe_over, -ring, -ring, belt_under, (0, 0, bw, bh))
     else:
-        r = Router(W, H, blocked, pipe_over)
+        r = Router(W, H, blocked, pipe_over, belt_under=belt_under)
     for ln in v.lines:
         pl = Plan(ln["id"], ln.get("item") or "", ln["lane"], "x", "x", 0.0, path=list(ln["path"]))
         r.commit(pl, pl.path, [])

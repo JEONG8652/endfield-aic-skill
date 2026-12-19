@@ -9,7 +9,7 @@ SVG 제목과 좌표표 맨 위에 '검증 실패'를 표시한다.
   연결되지 않은 포트는 흐리게.
 - 벨트(좁은 줄, 어두운 테두리)·파이프(넓은 줄, 밝은 테두리): 품목별 색. 출발 설비의 포트 면에서 시작해 도착 설비의 포트
   면에서 끝나므로, 1칸짜리 줄도 여러 칸 줄과 같은 모양이고 화살촉이 설비에 닿는다. 줄 위 흰 꺾쇠가 흐름 방향.
-- 암관: 입구·출구 이름과 link를 적고, 같은 link의 입구↔출구를 점선으로 잇는다. 자연채취 출구는 "바깥 → 자연채취".
+- 암관: 입구·출구 이름과 link를 적고, 같은 link의 입구↔출구를 점선으로 잇는다. 자연채취 출구는 "자연채취 품목 PPM"(그 출구에서 나와야 하는 양)을 적는다.
 - 누르면(브라우저에서 SVG를 열거나 guide 페이지에서) 설비·줄 정보 상자가 뜬다. 스크립트가 없는 뷰어에서는 마우스를
   올리면 같은 내용이 풍선 도움말로 보인다.
 - 전력 기둥 범위(노란 점선), 기체 분산기 범위(안정 초록 / 산성 주황), 명회로 영역(명 하늘 / 회 보라 / 형 분홍).
@@ -332,8 +332,16 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
         tag = ""
         if mid in V.CONDUIT_IN | V.CONDUIT_OUT:
             if id(p) in natural:
-                tag = "자연채취"
-                info.append("자연채취 출구: 바깥(기체 수집기·물)에서 들어옴, 짝 없음")
+                # 칸이 좁아 둘째 줄에 "자연채취 품목", 셋째 줄에 나와야 하는 PPM(재희 님 2026-12-19)
+                flow = getattr(v, "flow", {})
+                outs = v.by_src.get(p.uid, [])
+                if outs:
+                    nm = "·".join(dict.fromkeys(ln["item"] for ln in outs))    # 첫 줄 uid 가 "자연채취N"
+                    tag = f"{V.fmt(sum(flow.get(ln['id'], 0.0) for ln in outs))} PPM"
+                else:
+                    tag = "자연채취"
+                info.append("자연채취 출구: 바깥(기체 수집기·물)에서 들어옴, 짝 없음. 이 출구에서 나와야 하는 양:"
+                            + (natural_ppm(v, p) or " 줄 없음"))
             elif link == V.NODE_LINK:
                 tag = "→ 정수 노드" if mid in V.CONDUIT_IN else "정수 노드 →"
                 info.append(f"정수 노드와 연결({'오염수 보냄' if mid in V.CONDUIT_IN else '양정 폐액 받음'})")
@@ -440,6 +448,15 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
     return "\n".join(out) + "\n"
 
 
+def natural_ppm(v: V.Validator, p) -> str:
+    """자연채취 출구에서 나와야 하는 양(재희 님 2026-12-19 "몇 ppm이 나와야 하는지 기재"): 품목별 나가는 줄 유량 합."""
+    flow = getattr(v, "flow", {})
+    by: dict = {}
+    for ln in v.by_src.get(p.uid, []):
+        by[ln["item"]] = by.get(ln["item"], 0.0) + flow.get(ln["id"], 0.0)
+    return "".join(f" {it} {V.fmt(f)} PPM" for it, f in by.items())
+
+
 def build_order(v: V.Validator) -> list[dict]:
     """건설 순서: 전력 기둥 → 설비(원자재 쪽부터, 흐름 순서) → 벨트·파이프(앞 공정부터) → 기체 분산기·명회로 공급."""
     order = []
@@ -467,6 +484,8 @@ def build_order(v: V.Validator) -> list[dict]:
         extra = f", 모드 {p.spec.get('mode')}" if p.spec.get("mode") else ""
         extra += f", 기체 {p.spec['gas']}" if p.spec.get("gas") else ""
         extra += f", 통과 속도 {p.spec['rate']} PPM" if p.spec.get("rate") else ""
+        if p in getattr(v, "natural_out", []):
+            extra += ", 자연채취:" + (natural_ppm(v, p) or " 줄 없음")
         order.append({"what": display_name(p), "uid": p.uid, "at": (p.x, p.y),
                       "rot": p.rot, "recipe": rec, "extra": extra})
     lines = sorted((ln for ln in v.lines if ln.get("path")),

@@ -180,18 +180,13 @@ class TestBase(unittest.TestCase):
         used = {m["x"] + i for m in ports for i in range(3)}
         x = next(x for x in range(1, 39) if x not in used)
         bad["belts"].append({"id": "t", "item": "페리움 광석", "path": [[x, 0], [x, -1]]})
-        self.assertIn("막힌 칸", self.codes(bad))
+        self.assertIn("벨트 부지 밖", self.codes(bad))
+        # 벨트는 테두리로도 못 나감(재희 님 2026-12-19, 파이프만 가능)
         ring = copy.deepcopy(L)
-        ring["belts"].append({"id": "r", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
-                              "path": [[30, 0]] + [[30, y] for y in range(1, 40)] + [[30, 40], [30, 41], [31, 41], [31, 40]]
-                              + [[31, y] for y in range(39, 0, -1)] + [[31, 0]]})
+        ring["belts"].append({"id": "r", "item": "페리움 광석", "path": [[30, 40], [30, 41]]})
         cs = self.codes(ring)
-        self.assertNotIn("영역 밖", cs)
+        self.assertIn("벨트 부지 밖", cs)
         self.assertNotIn("막힌 칸", cs)
-        far = copy.deepcopy(L)
-        far["belts"].append({"id": "f", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
-                             "path": [[30, 44], [30, 45]]})
-        self.assertIn("영역 밖", self.codes(far))
 
     def test_hub_west_and_wuling_free(self):
         L = self.lay("valley4_protocol_core")
@@ -216,11 +211,14 @@ class TestBase(unittest.TestCase):
         bad = copy.deepcopy(W)
         bad["machines"] += [{"uid": f"핵심{k}", "id": "log_hongs_bus_source", "x": 4 * k, "y": 60} for k in range(2, 4)]
         self.assertIn("대수 상한", self.codes(bad))
-        # 무릉 테두리는 10칸
-        W["belts"] = [{"id": "x", "item": "페리움 광석", "path": [[x, -10] for x in range(3)]}]
+        # 무릉 테두리는 10칸(파이프만. 벨트는 테두리로 못 나감, 재희 님 2026-12-19)
+        W["pipes"] = [{"id": "x", "item": "청정수", "path": [[x, -10] for x in range(3)]}]
         self.assertNotIn("영역 밖", self.codes(W))
-        W["belts"][0]["path"] = [[x, -11] for x in range(3)]
+        W["pipes"][0]["path"] = [[x, -11] for x in range(3)]
         self.assertIn("영역 밖", self.codes(W))
+        W["pipes"] = []
+        W["belts"] = [{"id": "x", "item": "페리움 광석", "path": [[x, -10] for x in range(3)]}]
+        self.assertIn("벨트 부지 밖", self.codes(W))
 
     def test_guide_renders_ring(self):
         L = self.lay("valley4_refugee_shelter")

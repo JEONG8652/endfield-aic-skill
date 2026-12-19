@@ -123,6 +123,12 @@ class LayoutTest(unittest.TestCase):
             self.assertIn("pipe_admission", {m["id"] for m in lay["machines"]})
             self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
             self.assertFalse([w for w in res["warnings"] if w["code"] in ("입력 부족", "정체")], res["warnings"])
+            # 파이프는 최대 유량으로 흘리려 하므로 묶음보다 적게 쓰는 갈래는 모두 컨트롤 포트로 막아야 한다
+            bad = json.loads(json.dumps(lay, ensure_ascii=False))
+            for m in bad["machines"]:
+                if m["id"] == "pipe_admission":
+                    m.pop("rate", None)
+            self.assertIn("컨트롤 포트 필요", {e["code"] for e in validate_layout(bad)["errors"]})
         with self.assertRaises(L.LayoutError):    # 무릉성에는 식양 기체 채취 지점이 없다
             L.auto_layout({"region": "무릉", "base": "무릉성", "machines": [{"recipe": "고체-기체 전환기:식양 기체>식양", "count": 1}]})
 
