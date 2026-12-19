@@ -109,9 +109,9 @@ class LayoutTest(unittest.TestCase):
             self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
 
     def test_base_natural_minimal(self):
-        """자연채취 출구 최소(재희 님 2026-12-19): 기체 설비 여럿도 거점 채취 묶음(옛댐 식양 기체 80·70)에 담아
-        출구 최소 → 분류기·컨트롤 포트로 나눠 각자 제 몫."""
-        for n, outs_want in ((2, 1), (3, 2)):     # 72 PPM → 80 묶음 하나, 108 PPM → 80 + 70
+        """자연채취 출구 최소(재희 님 2026-12-19): 기체 설비 여럿도 출구 ceil(합계/120)개 → 분류기·컨트롤 포트로 나눠 각자 제 몫.
+        옛댐 식양 기체는 고농도 5 · 저농도 5 = 150 PPM."""
+        for n, outs_want in ((2, 1), (3, 1)):     # 72, 108 PPM → 출구 1개
             r = {"region": "무릉", "base": "옛댐", "name": f"gas{n}",
                  "machines": [{"recipe": "고체-기체 전환기:식양 기체>식양", "count": n}]}
             lay, _ = L.auto_layout(r)

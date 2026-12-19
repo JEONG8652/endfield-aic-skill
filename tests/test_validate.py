@@ -316,7 +316,7 @@ class TestPurifierNode(unittest.TestCase):
         bad = dict(L, machines=L["machines"] + [{"uid": f"O{k}", "id": "udpipe_unloader_1", "x": 10, "y": 10 + 5 * k} for k in (1, 2)],
                    pipes=[{"id": f"g{k}", "item": "식양 기체", "rate": 120, "to": "external",
                            "path": [[13, 11 + 5 * k], [14, 11 + 5 * k]]} for k in range(3)])
-        self.assertIn("거점 채취 상한", codes(run(bad)))     # 360 > 옛댐 80 + 70
+        self.assertIn("거점 채취 상한", codes(run(bad)))     # 360 > 옛댐 150
         bad = dict(L, pipes=[dict(L["pipes"][0], item="청정수", rate=60), ])
         self.assertTrue(run(bad)["ok"])               # 청정수도 자연채취
         bad = dict(L, pipes=[dict(L["pipes"][0], item="오염수")])
@@ -329,8 +329,9 @@ class TestPurifierNode(unittest.TestCase):
         self.assertIn("자연채취는 암관으로", {w["code"] for w in run(ext_l)["warnings"]})
 
     def test_natural_excess(self):
-        """자연채취 출구는 최소로(재희 님 2026-12-19). 기체는 거점 채취 묶음(data/bases.json natural_gas)마다 암관 1개:
-        옛댐 식양 기체 80·70. 넘는 출구는 경고 + 출구당 50점, 묶음 수·묶음 PPM 초과는 오류. 액체는 ceil(합계/120)과 ceil(받는 설비/4)."""
+        """자연채취 출구는 최소로(재희 님 2026-12-19). 기체 필요 출구 = ceil(합계/120), 거점 채취 지점 수(data/bases.json
+        natural_gas, 옛댐 식양 기체 고농도 5 · 저농도 5 = 150 PPM)를 넘으면 오류. 넘는 출구는 경고 + 출구당 50점.
+        액체는 ceil(합계/120)과 ceil(받는 설비/4)."""
         def lay(rates, item="식양 기체", base="옛댐"):
             return {"region": "무릉", "base": base,
                     "machines": [{"uid": f"O{k}", "id": "udpipe_unloader_1", "x": 10, "y": 10 + 5 * k} for k in range(len(rates))]
@@ -342,16 +343,20 @@ class TestPurifierNode(unittest.TestCase):
         self.assertTrue(res["ok"], res["errors"])
         self.assertNotIn("자연채취 출구 과다", {w["code"] for w in res["warnings"]})
         self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
-        res = run(lay([30, 30]))                # 60 PPM 은 80 묶음 하나로 충분
+        res = run(lay([30, 30]))                # 60 PPM 은 출구 하나로 충분
         self.assertTrue(res["ok"], res["errors"])
         self.assertIn("자연채취 출구 과다", {w["code"] for w in res["warnings"]})
         self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 1)
         self.assertIn("natural_excess", res["report"]["score"]["points"])
-        res = run(lay([80, 70]))                # 150 PPM → 80 + 70 두 묶음 다
+        res = run(lay([100, 50]))               # 150 PPM → 출구 2개(지점은 재희 님이 합침)
         self.assertTrue(res["ok"], res["errors"])
         self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
-        self.assertIn("암관 채취량", codes(run(lay([90, 50]))))       # 90 > 80 묶음
-        self.assertIn("채취 지점 초과", codes(run(lay([20, 20, 20]))))  # 옛댐 식양 기체 묶음은 2개
+        self.assertIn("거점 채취 상한", codes(run(lay([100, 60]))))     # 160 > 150
+        self.assertIn("채취 지점 초과", codes(run(lay([10] * 11))))     # 지점 10곳에 출구 11개
+        self.assertEqual(V.gas_supply(72, 5, 5), 80)
+        self.assertEqual(V.gas_supply(30, 5, 5), 30)
+        self.assertEqual(V.gas_supply(30, 4, 0), 40)
+        self.assertIsNone(V.gas_supply(90, 4, 0))
         self.assertIn("거점 채취 지점 없음", codes(run(lay([30], base="무릉성"))))
         self.assertTrue(run(lay([80], item="비활성 기체", base="무릉성"))["ok"])
         res = run(lay([30, 30], item="청정수"))  # 액체도 받는 설비가 없으면 1개로 충분

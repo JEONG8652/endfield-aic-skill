@@ -50,6 +50,21 @@ PIPE_OVER = {"log_splitter", "log_converger", "log_connector", "log_admission"}
 ADMISSIONS = {"log_admission", "pipe_admission"}
 # 벨트는 거점 부지 밖(테두리 포함)으로 절대 못 나가고, 벨트용 설비도 부지 안에만(재희 님 2026-12-19 "벨트 설비도 안에만").
 # 파이프는 테두리까지 나갈 수 있다.
+# 기체 수집 지점 1곳의 PPM(docs/05_muleung_gas_veins.md: 고농도 20, 저농도 = 50%)
+GAS_HIGH_PPM, GAS_LOW_PPM = 20.0, 10.0
+
+
+def gas_supply(f: float, high: int, low: int):
+    """f PPM 이상을 내도록 고농도·저농도 지점을 모을 때 가장 작은 합. 모자라면 None."""
+    best = None
+    for a in range(high + 1):
+        b = max(0, math.ceil((f - GAS_HIGH_PPM * a) / GAS_LOW_PPM - 1e-9))
+        if b <= low:
+            v = GAS_HIGH_PPM * a + GAS_LOW_PPM * b
+            best = v if best is None else min(best, v)
+    return best
+
+
 BELT_INNER_ONLY = {"log_splitter", "log_converger", "log_connector", "log_admission"}
 # 파이프 컨트롤 포트는 다리가 없어 그 밑으로 벨트가 지날 수 있다(재희 님 2026-12-19)
 BELT_UNDER = {"pipe_admission"}
@@ -1209,9 +1224,9 @@ class Validator:
 
     def _natural_excess(self):
         """자연채취 출구는 최소로(재희 님 2026-12-19).
-        기체: 거점에 기체 수집 묶음 자료(data/bases.json natural_gas, 묶음마다 암관 1개의 PPM)가 있으면
-        출구 수 ≤ 묶음 수, 출구마다 흘린 양 ≤ 묶음 PPM(큰 것끼리 짝)이 아니면 오류, 필요 출구 = 큰 묶음부터 합계를 채우는 개수.
-        자료가 없으면 ⌈합계 ÷ 120⌉. 분류기·컨트롤 포트로 나눠 쓴다.
+        기체: 필요 출구 = ⌈합계 ÷ 120⌉(출구 한 개는 파이프 120까지). 거점 채취 지점 수(data/bases.json natural_gas:
+        고농도 high × 20 + 저농도 low × 10, 어떻게 합칠지는 재희 님이 정함)가 있으면 합계 ≤ 지점 합, 출구 수 ≤ 지점 수가
+        아니면 오류. 출구가 흘리려는 양 = 그 양 이상으로 지점을 모은 가장 작은 합(컨트롤 포트 검사에 씀).
         액체: 30 배수로 깔끔하게 쓰도록 ⌈합계 ÷ 120⌉과 ⌈받는 설비 수 ÷ 4⌉ 중 큰 값까지."""
         flow = getattr(self, "flow", {})
         gas = {it for it, v in ((self.regions.get(self.region) or {}).get("extraction_ppm") or {}).items()
@@ -1226,7 +1241,7 @@ class Validator:
                 d["ppm"] += flow.get(ln["id"], 0.0)
         self.natural_excess = 0
         rows = []
-        out_max: dict = {}      # 출구 uid → 그 출구가 흘리려는 양(묶음 PPM, 없으면 파이프 최대)
+        out_max: dict = {}      # 출구 uid → 그 출구가 흘리려는 양(모은 지점 합, 없으면 파이프 최대)
         for it, d in sorted(by_item.items()):
             n = len(d["outlets"])
             for uid in d["outlets"]:
@@ -1237,32 +1252,23 @@ class Validator:
             if it not in gas:
                 need = row["need"] = max(need, math.ceil(users / 4))
             elif veins is not None:
-                caps = sorted(veins.get(it, []), reverse=True)
-                row["veins_ppm"] = caps
-                outs = sorted(d["outlets"].items(), key=lambda kv: -kv[1])
-                if not caps:
+                pt = veins.get(it) or {}
+                hi, lo = int(pt.get("high", 0)), int(pt.get("low", 0))
+                total = GAS_HIGH_PPM * hi + GAS_LOW_PPM * lo
+                row.update(points_high=hi, points_low=lo, points_ppm=total)
+                if total <= 0:
                     self.err("거점 채취 지점 없음", f"{bname}에는 {it} 채취 지점이 없습니다(자연채취 출구 {n}개)",
                              ", ".join(sorted(d["outlets"])), [], "그 기체가 있는 거점에서 만들거나, 고체-기체 전환기 등으로 만드세요")
-                elif d["ppm"] > sum(caps) + 1e-6:
-                    self.err("거점 채취 상한", f"{it} {fmt(d['ppm'])} PPM > {bname} 채취 묶음 합 {fmt(sum(caps))} PPM"
-                             f"(묶음 {'·'.join(fmt(c) for c in caps)})", ", ".join(sorted(d["outlets"])), [])
-                elif n > len(caps):
-                    self.err("채취 지점 초과", f"{it}: 자연채취 출구 {n}개 > {bname} 채취 묶음 {len(caps)}개"
-                             f"({'·'.join(fmt(c) for c in caps)} PPM)", ", ".join(sorted(d["outlets"])), [],
-                             "묶음마다 암관 1개. 분류기·컨트롤 포트로 나눠 쓰세요")
-                else:
-                    for (uid, f), c in zip(outs, caps):
-                        out_max[uid] = c
-                        if f > c + 1e-6:
-                            self.err("암관 채취량", f"{it}: 자연채취 출구 {uid} {fmt(f)} PPM > 짝지은 채취 묶음 {fmt(c)} PPM"
-                                     f"({bname} 묶음 {'·'.join(fmt(x) for x in caps)})", uid, [])
-                acc, k = 0.0, 0
-                for c in caps:
-                    if acc >= d["ppm"] - 1e-6:
-                        break
-                    acc += c
-                    k += 1
-                need = row["need"] = max(1, k)
+                elif d["ppm"] > total + 1e-6:
+                    self.err("거점 채취 상한", f"{it} {fmt(d['ppm'])} PPM > {bname} 채취 지점 합 {fmt(total)} PPM"
+                             f"(고농도 {hi}곳 × {GAS_HIGH_PPM:g} + 저농도 {lo}곳 × {GAS_LOW_PPM:g})", ", ".join(sorted(d["outlets"])), [])
+                elif n > hi + lo:
+                    self.err("채취 지점 초과", f"{it}: 자연채취 출구 {n}개 > {bname} 채취 지점 {hi + lo}곳(출구마다 지점 1곳 이상)",
+                             ", ".join(sorted(d["outlets"])), [], "분류기·컨트롤 포트로 나눠 쓰세요")
+                for uid, f in d["outlets"].items():
+                    sup = gas_supply(f, hi, lo)
+                    if sup is not None:
+                        out_max[uid] = min(sup, PIPE_PPM)
             rows.append(row)
             if n > need:
                 self.natural_excess += n - need
@@ -1275,8 +1281,8 @@ class Validator:
         self._limit_check(out_max)
 
     def _limit_check(self, out_max: dict):
-        """파이프·벨트는 기본적으로 최대 유량으로 흘리려 한다(재희 님 2026-12-19). 자연채취 출구가 제 최대(묶음 PPM,
-        없으면 120)보다 적게 흘려야 하면, 출구에서 받는 설비로 가는 모든 길이 컨트롤 포트(통과 속도)를 거쳐야 한다."""
+        """파이프·벨트는 기본적으로 최대 유량으로 흘리려 한다(재희 님 2026-12-19). 자연채취 출구가 제 최대(그 양 이상으로 모은
+        채취 지점 합, 없으면 120)보다 적게 흘려야 하면, 출구에서 받는 설비로 가는 모든 길이 컨트롤 포트(통과 속도)를 거쳐야 한다."""
         flow = getattr(self, "flow", {})
 
         def open_paths(ln, depth=0):

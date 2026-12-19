@@ -41,6 +41,7 @@ from itertools import product
 from pathlib import Path
 
 from . import data as D
+from . import validate as V
 from .validate import (BELT_PPM, BRIDGES, BUS_SEG, BUS_SRC, DIRS, FACES, OPP, PIPE_PPM, POLE, UPKEEP_GROUP, WH_IN, WH_OUT,
                        has_upkeep_port, load_machines, place, upkeep_key, validate_layout)
 
@@ -984,7 +985,8 @@ def attach_natural(lay: dict, machines: dict, port_row: int, natural: set, gas: 
     묶음은 출구 → 분류기 사슬 → 컨트롤 포트(통과 속도 = 그 설비 몫) → 설비로 나눈다(마지막 설비는 나머지 전부).
     분류기는 막힌 줄의 남는 몫을 나머지 줄로 보내므로(검증기의 물 채우기) 각 설비가 정확히 제 몫을 받는다.
     묶음 배선에 실패하면 그 묶음만 줄마다 출구 1개로 되돌린다.
-    veins(거점 natural_gas)가 있으면 기체는 채취 묶음(암관 1개 = 묶음 PPM)에 담는다(옛댐 식양 기체 80·70)."""
+    veins(거점 natural_gas: 고농도·저농도 지점 수)가 있으면 기체 합계가 지점 합을 넘을 때 실패로 알리고,
+    묶음마다 출구가 흘리려는 양(그 묶음 이상으로 모은 지점 합)을 구해 그보다 적으면 모든 갈래를 컨트롤 포트로 막는다."""
     from . import helpers as Hp
     v = Hp._validator(lay)
     dst = {ln["id"]: ln.get("dst") for ln in v.lines}
@@ -995,21 +997,27 @@ def attach_natural(lay: dict, machines: dict, port_row: int, natural: set, gas: 
         by_item.setdefault(ln["item"], []).append(ln)
     for item, lns in by_item.items():
         cap_n = 99 if item in gas else 4
-        caps = sorted(veins.get(item, []), reverse=True) if (item in gas and veins is not None) else None
-        bins: list = [{"lines": [], "ppm": 0.0, "cap": c} for c in caps] if caps is not None else []
+        pts = (veins or {}).get(item) if (item in gas and veins is not None) else None
+        if item in gas and veins is not None:
+            hi, lo = int((pts or {}).get("high", 0)), int((pts or {}).get("low", 0))
+            tot = sum(float(x.get("rate", PIPE_PPM)) for x in lns)
+            if tot > V.GAS_HIGH_PPM * hi + V.GAS_LOW_PPM * lo + 1e-9:
+                raise LayoutError(f"{item}: 거점 채취 지점(고농도 {hi}곳, 저농도 {lo}곳 = "
+                                  f"{V.GAS_HIGH_PPM * hi + V.GAS_LOW_PPM * lo:g} PPM)보다 많이 씁니다(합계 {tot:g} PPM)")
+        bins: list = []
         for ln in sorted(lns, key=lambda x: (-float(x.get("rate", PIPE_PPM)), x["id"])):
             r = float(ln.get("rate", PIPE_PPM))
             for b in bins:
-                if b["ppm"] + r <= b.get("cap", PIPE_PPM) + 1e-9 and len(b["lines"]) < cap_n:
+                if b["ppm"] + r <= PIPE_PPM + 1e-9 and len(b["lines"]) < cap_n:
                     b["lines"].append(ln)
                     b["ppm"] += r
                     break
             else:
-                if caps is not None:
-                    have = "·".join(f"{c:g}" for c in caps) or "없음"
-                    raise LayoutError(f"{item}: 거점 채취 묶음({have} PPM)에 다 담을 수 없습니다"
-                                      f"(합계 {sum(float(x.get('rate', PIPE_PPM)) for x in lns):g} PPM)")
                 bins.append({"lines": [ln], "ppm": r})
+        if pts is not None:
+            for b in bins:
+                sup = V.gas_supply(b["ppm"], hi, lo)
+                b["cap"] = min(sup, PIPE_PPM) if sup is not None else PIPE_PPM
         bins = [b for b in bins if b["lines"]]
         for b in bins:
             # 파이프는 최대 유량으로 흘리려 하므로(재희 님 2026-12-19) 묶음 최대보다 적게 쓰면 마지막 갈래도 컨트롤 포트로 막는다
