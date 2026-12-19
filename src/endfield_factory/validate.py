@@ -970,8 +970,8 @@ class Validator:
         if mid in CONDUIT_OUT and p in getattr(self, "natural_out", []):
             return float(ln["spec"].get("rate", PIPE_PPM))   # 자연채취: 줄의 rate(없으면 파이프 최대)
         if mid in CORES or mid == WH_OUT:
-            # 창고에서 꺼냄: 줄의 rate(없으면 벨트 최대)
-            return float(ln["spec"].get("rate", BELT_PPM))
+            # 창고에서 꺼냄: 출력 포트는 양을 정할 수 없어 늘 줄 최대로 내보낸다(적게 쓰려면 아이템 컨트롤 포트)
+            return BELT_PPM if ln["lane"] == "belt" else PIPE_PPM
         if mid == STASH:
             # 버퍼로 쓰는 저장함(출력 줄이 있음): 받은 만큼 같은 품목 출력 줄로 나눠 냄
             same = [x for x in self.by_src.get(p.uid, []) if x["item"] == ln["item"]]
@@ -1296,19 +1296,34 @@ class Validator:
                 return [x for y in self.by_src.get(q.uid, []) for x in open_paths(y, depth + 1)]
             return [ln["id"]]
 
-        # 창고 출력 포트·코어 출력도 벨트 최대(30)로 흘리려 한다
+        # 창고 출력 포트·코어 출력은 양을 정할 수 없고 늘 줄 최대(벨트 30)로 내보낸다.
+        # 받는 설비가 그보다 적게 쓰면(정체) 그 길에 아이템 컨트롤 포트가 있어야 한다.
+        by_id = {x["id"]: x for x in self.lines}
+
+        def stalled(lid):
+            x = by_id[lid]
+            q = x["dst"][0]
+            it = self._arrive_item(x)
+            use = -self._net(q).get(it, 0.0)
+            if use <= 1e-9:
+                return False
+            into = sum(flow.get(y["id"], 0.0) * self._conv_rate(y, it) for y in self.by_dst.get(q.uid, [])
+                       if self._arrive_item(y) == it)
+            return into > use + 1e-6
         for p in self.placed.values():
             if p.m["id"] not in {WH_OUT} | CORES:
                 continue
             for ln in self.by_src.get(p.uid, []):
                 cap = BELT_PPM if ln["lane"] == "belt" else PIPE_PPM
-                f = flow.get(ln["id"], 0.0)
-                if f >= cap - 1e-6:
-                    continue
-                bad = open_paths(ln)
+                r = ln["spec"].get("rate")
+                if r is not None and float(r) < cap - 1e-9:
+                    self.err("출력 포트 양 설정 불가", f"{ln['id']}({ln['item']}): {self._name(p)}는 꺼내는 양을 정할 수 없어 "
+                             f"늘 {fmt(cap)} PPM으로 내보냅니다(줄의 rate {fmt(float(r))}는 쓰이지 않음)", ln["id"], [],
+                             "줄의 rate를 지우고, 적게 꺼내려면 아이템 컨트롤 포트(rate = 꺼낼 양)를 줄 중간 직선 칸에 넣으세요")
+                bad = [x for x in open_paths(ln) if stalled(x)]
                 if bad:
-                    self.err("컨트롤 포트 필요", f"{ln['item']}: {self._name(p)}는 {fmt(cap)} PPM을 다 흘리려 합니다. "
-                             f"{fmt(f)} PPM만 꺼내려면 받는 쪽 길마다 아이템 컨트롤 포트가 있어야 합니다(없는 줄: {', '.join(bad)})",
+                    self.err("컨트롤 포트 필요", f"{ln['item']}: {self._name(p)}는 {fmt(cap)} PPM을 다 흘리려 하는데 받는 설비가 "
+                             f"그보다 적게 씁니다. 받는 쪽 길에 아이템 컨트롤 포트가 있어야 합니다(없는 줄: {', '.join(bad)})",
                              p.uid, [], "아이템 컨트롤 포트(rate = 꺼낼 양)를 줄 중간 직선 칸에 넣으세요")
         for p in getattr(self, "natural_out", []):
             m = out_max.get(p.uid, PIPE_PPM)

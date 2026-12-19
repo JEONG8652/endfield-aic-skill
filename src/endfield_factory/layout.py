@@ -787,8 +787,9 @@ def layout_unit(insts, plans, machines, recipes, region, gx, gy, area=None, n_ca
     time_cap 은 비정상적으로 오래 걸릴 때만 끊는 안전장치."""
     if n_candidates is None:
         n_candidates = max(6, min(40, 600 // max(1, len(plans))))
-    # 거점: 창고 포트와 설비 사이에 3칸(창고 출력 줄 직선 칸에 아이템 컨트롤 포트를 끼울 자리)
-    top = 2 if port_row is None else port_row + 4
+    # 거점: 창고 포트와 설비 사이에 3칸 이상(창고 출력 줄 직선 칸에 아이템 컨트롤 포트를 끼울 자리).
+    # 간격을 넓혀 다시 시도할 때(gy 증가)는 이 틈도 같이 넓힌다
+    top = 2 if port_row is None else port_row + max(4, gy)
     blocked = set()
     for b in (area or {}).get("blocked", []):
         blocked |= {(x, y) for x in range(b["x"], b["x"] + b.get("w", 1)) for y in range(b["y"], b["y"] + b.get("h", 1))}
@@ -1347,6 +1348,27 @@ def insert_admission(lay: dict, machines: dict, ln: dict, rate: float, mid: str,
     raise LayoutError(f"{ln['id']}: 컨트롤 포트를 끼울 직선 칸이 없습니다")
 
 
+def _limit_wh_line(lay, machines, port_row, ln, rate, uid):
+    """창고 출력 줄에 아이템 컨트롤 포트: 줄의 직선 칸(받는 쪽 끝 → 보내는 쪽 끝 순)에 끼우고,
+    끼울 칸이 없으면 줄을 지우고 포트 → 컨트롤 포트 → 설비로 다시 깐다(build_split 한 갈래)."""
+    for near in ("end", "start"):
+        try:
+            return insert_admission(lay, machines, ln, rate, "log_admission", uid, near=near)
+        except LayoutError:
+            pass
+    from . import helpers as Hp
+    v = Hp._validator(lay)
+    vl = next(x for x in v.lines if x["id"] == ln["id"])
+    src, dst = vl.get("src"), vl.get("dst")
+    if not (isinstance(src, tuple) and isinstance(dst, tuple)):
+        raise LayoutError(f"{ln['id']}: 컨트롤 포트를 끼울 직선 칸이 없습니다")
+    q, k = dst
+    lay["belts"] = [x for x in lay["belts"] if x is not ln]
+    build_split(lay, machines, f"{src[0].uid}:{src[1]}", ln["item"],
+                [{"id": ln["id"], "end": f"{q.uid}:{k}", "cell": tuple(q.ports[k]["out_cell"]), "rate": rate}],
+                port_row, (f"{uid}분배", uid), Hp, limit_last=True, lane="belt")
+
+
 def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int, natural: set = frozenset(),
                      gas: set = frozenset()) -> None:
     """초안의 외부 벨트를 창고 포트로 바꾸고(무릉은 라인도 깔고), 자연채취 파이프를 암관 출구로 바꾸고, 코어를 빈 자리에 놓는다."""
@@ -1385,8 +1407,9 @@ def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int, natur
     # 창고 출력 포트는 벨트 최대(30)로 흘리려 하므로 적게 꺼내는 줄은 아이템 컨트롤 포트로 막는다
     for k, ln in enumerate(wh_out_lines):
         r = float(ln.get("rate", BELT_PPM))
+        ln.pop("rate", None)        # 출력 포트는 양을 정할 수 없다(늘 30). 꺼낼 양은 컨트롤 포트의 rate
         if r < BELT_PPM - 1e-9:
-            insert_admission(lay, machines, ln, r, "log_admission", f"창고조절{k + 1}")
+            _limit_wh_line(lay, machines, port_row, ln, r, f"창고조절{k + 1}")
     # 코어(9×9): 부지 안 빈 자리(오른쪽 아래부터)
     core = base.get("core")
     if not core:

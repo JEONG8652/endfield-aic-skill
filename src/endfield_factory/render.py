@@ -166,12 +166,12 @@ def _port_mark(port, used: bool) -> str:
             f'stroke-linejoin="round" opacity="{op}"/>')
 
 
-def _out_badge(port, items: dict, max_px: float) -> str:
-    """코어 출력 포트 바로 안쪽에 꺼내는 품목·양 딱지(품목 색 테두리). 서·동 면은 가로, 북·남 면은 세로로 쓴다."""
+def _out_badge(port, items: list, max_px: float) -> str:
+    """코어 출력 포트 바로 안쪽에 꺼내는 품목 딱지(품목 색 테두리). 서·동 면은 가로, 북·남 면은 세로로 쓴다."""
     ex, ey = _edge(port)
     dx, dy = V.DIRS[port["face"]]
-    txt, sz = _label(" · ".join(f"{it} {V.fmt(f)}" for it, f in items.items()), max_px - 8, (9, 8, 7))
-    col = item_color(next(iter(items)))
+    txt, sz = _label(" · ".join(items), max_px - 8, (9, 8, 7))
+    col = item_color(items[0])
     w, h = min(max_px, len(txt) * sz * 0.95 + 8), sz + 5
     ix, iy = ex - dx * 8, ey - dy * 8                    # 포트 삼각형 안쪽에서 시작
     if dx:          # 서·동: 가로 딱지, 면에서 안쪽으로 뻗음
@@ -376,10 +376,10 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
         if mid == V.WH_OUT:
             info.append("창고에서 꺼내는 품목: " + (outputs_text(v, p) or "줄 없음"))
             if outs_here:       # 테두리를 꺼내는 품목 색(줄 색과 같음)으로
-                stroke = item_color(next(iter(outs_here[0][2])))
+                stroke = item_color(outs_here[0][2][0])
         elif outs_here:
             info.append("출력 포트(창고에서 꺼냄):")
-            info += [f"  {nm} → " + ", ".join(f"{it} {V.fmt(f)} PPM" for it, f in d.items()) for k, nm, d in outs_here]
+            info += [f"  {nm} → {', '.join(items)}" for k, nm, items in outs_here]
         for k in ("mode", "gas", "rate"):
             if p.spec.get(k) is not None and mid not in V.CONDUIT_IN | V.CONDUIT_OUT:
                 info.append(f"{ {'mode': '모드', 'gas': '기체', 'rate': '통과 속도'}[k]} {p.spec[k]}")
@@ -398,8 +398,7 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
                        f'font-weight="bold" font-size="11" fill="{stroke}">{esc(sym)}</text>')
         elif min(p.w, p.h) == 1:
             if mid == V.WH_OUT and outs_here:      # 창고 출력 포트: 설비 이름 대신 꺼내는 품목
-                nm = "·".join(it + (f" {V.fmt(f)}" if abs(f - 30) > 1e-9 else "")   # 벨트 최대 30이 아니면 양도 적음
-                              for _, _, d in outs_here for it, f in d.items())
+                nm = "·".join(it for _, _, items in outs_here for it in items)
             txt, sz = _label(nm, max(pw, ph) - 6, (9, 8, 7))
             if p.h > p.w:
                 out.append(f'<text class="lbl" x="{_f(x0 + pw / 2 + 3)}" y="{_f(y0 + ph / 2)}" text-anchor="middle" font-size="{sz}" '
@@ -422,8 +421,8 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
         for k, port in enumerate(p.ports):
             out.append(_port_mark(port, (p.uid, k) in used))
         if mid in V.CORES:
-            for k, _, d in outs_here:
-                out.append(_out_badge(p.ports[k], d, p.w * CELL / 2 - 12))
+            for k, _, items in outs_here:
+                out.append(_out_badge(p.ports[k], items, p.w * CELL / 2 - 12))
         out.append("</g>")
     # 벨트·파이프
     for ln in v.lines:
@@ -499,23 +498,23 @@ def port_name(p, k) -> str:
 
 
 def port_outputs(v: V.Validator, p) -> list:
-    """창고 출력 포트·코어의 출력 포트마다 꺼내는 품목과 양: [(k, 포트 이름, {품목: PPM})], 줄이 이어진 포트만."""
-    flow = getattr(v, "flow", {})
+    """창고 출력 포트·코어의 출력 포트마다 꺼내는 품목: [(k, 포트 이름, [품목])], 줄이 이어진 포트만.
+    출력 포트는 양을 정할 수 없으므로(늘 줄 최대) 품목만 다룬다. 꺼내는 양은 받는 쪽 컨트롤 포트가 정한다."""
     by: dict = {}
     for ln in v.lines:
         src = ln.get("src")
         if isinstance(src, tuple) and src[0] is p and p.ports[src[1]]["dir"] == "output":
-            d = by.setdefault(src[1], {})
-            d[ln["item"] or "?"] = d.get(ln["item"] or "?", 0.0) + flow.get(ln["id"], 0.0)
-    return [(k, port_name(p, k), d) for k, d in sorted(by.items())]
+            items = by.setdefault(src[1], [])
+            if (ln["item"] or "?") not in items:
+                items.append(ln["item"] or "?")
+    return [(k, port_name(p, k), items) for k, items in sorted(by.items())]
 
 
 def outputs_text(v: V.Validator, p) -> str:
-    """'서쪽 1번 → 품목 30 PPM; …' (창고 출력 포트는 포트가 하나라 이름을 뺀다)"""
+    """'서쪽 1번 → 품목; …' (창고 출력 포트는 포트가 하나라 이름을 뺀다)"""
     parts = []
-    for k, nm, d in port_outputs(v, p):
-        items = ", ".join(f"{it} {V.fmt(f)} PPM" for it, f in d.items())
-        parts.append(items if p.m["id"] == V.WH_OUT else f"{nm} → {items}")
+    for k, nm, items in port_outputs(v, p):
+        parts.append(", ".join(items) if p.m["id"] == V.WH_OUT else f"{nm} → {', '.join(items)}")
     return "; ".join(parts)
 
 

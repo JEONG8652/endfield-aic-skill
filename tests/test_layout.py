@@ -132,6 +132,27 @@ class LayoutTest(unittest.TestCase):
         with self.assertRaises(L.LayoutError):    # 무릉성에는 식양 기체 채취 지점이 없다
             L.auto_layout({"region": "무릉", "base": "무릉성", "machines": [{"recipe": "고체-기체 전환기:식양 기체>식양", "count": 1}]})
 
+    def test_warehouse_out_low_consumer(self):
+        """적게 쓰는 설비(작동 부품 6, 중식양 12): 출력 포트는 늘 30이므로 컨트롤 포트가 양을 정한다.
+        좁아서 못 끼우면 간격을 넓혀 다시 깐다. 컨트롤 포트를 빼면 '컨트롤 포트 필요'."""
+        r = {"region": "무릉", "base": "무릉성", "name": "t",
+             "machines": [{"recipe": "장비 부품 합성기(무릉):작동 부품+중식양>작동 장비 부품", "count": 1}]}
+        lay, _ = L.auto_layout(r)
+        res = validate_layout(lay)
+        self.assertTrue(res["ok"], [e["msg"] for e in res["errors"]])
+        adm = sorted(m["rate"] for m in lay["machines"] if m["id"] == "log_admission")
+        self.assertEqual(adm, [6.0, 12.0])
+        self.assertFalse([b for b in lay["belts"] if "rate" in b])
+        for a in [m for m in lay["machines"] if m["id"] == "log_admission"]:      # 컨트롤 포트를 벨트 칸으로 바꿈
+            lay["machines"].remove(a)
+            near = lambda c: abs(c[0] - a["x"]) + abs(c[1] - a["y"]) == 1
+            h = next(b for b in lay["belts"] if b["path"] and near(b["path"][-1]))
+            t = next(b for b in lay["belts"] if b["path"] and near(b["path"][0]) and b is not h)
+            h["path"] += [[a["x"], a["y"]]] + t["path"]
+            lay["belts"].remove(t)
+        codes = [e["code"] for e in validate_layout(lay)["errors"]]
+        self.assertEqual(codes.count("컨트롤 포트 필요"), 2)
+
     def test_warehouse_out_admission(self):
         """창고 출력 포트는 벨트 최대(30)로 흘리려 하므로 적게 꺼내는 줄에 아이템 컨트롤 포트."""
         r = {"region": "무릉", "base": "무릉성", "name": "t",
@@ -142,11 +163,16 @@ class LayoutTest(unittest.TestCase):
         adm = [m for m in lay["machines"] if m["id"] == "log_admission"]
         self.assertEqual(len(adm), 1)
         self.assertLess(adm[0]["rate"], 30)
+        self.assertFalse([b for b in lay["belts"] if "rate" in b])     # 출력 포트는 양을 정할 수 없다
         bad = json.loads(json.dumps(lay, ensure_ascii=False))
         for m in bad["machines"]:
             if m["id"] == "log_admission":
-                m.pop("rate")          # 통과 속도가 없으면 제한하지 못함
-        self.assertIn("컨트롤 포트 필요", {e["code"] for e in validate_layout(bad)["errors"]})
+                m.pop("rate")          # 통과 속도가 없으면 포트가 30을 다 흘려 분쇄기가 최대로 돈다
+        self.assertFalse(validate_layout(bad)["ok"])
+        bad2 = json.loads(json.dumps(lay, ensure_ascii=False))
+        bad2["machines"] = [m for m in bad2["machines"] if m["id"] != "log_admission"]
+        bad2["belts"][0]["rate"] = 12  # 줄에 양을 적어도 출력 포트는 따르지 않는다
+        self.assertIn("출력 포트 양 설정 불가", {e["code"] for e in validate_layout(bad2)["errors"]})
 
     def test_deterministic(self):
         a, _ = L.auto_layout(req("canyon_battery_6"))

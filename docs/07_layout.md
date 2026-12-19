@@ -27,7 +27,7 @@
 | `insert layout.json --line ID --rate PPM [--near end\|start]` | 이미 깐 줄의 꺾이지 않은 칸(앞뒤 2칸이 비어 있는 곳)에 컨트롤 포트를 끼우고 줄을 `ID`, `ID~`로 나눕니다 |
 | `draft request.json` 또는 `draft rates.json --from-rates` | (선택) 자동 초안입니다. 설비 고르기, 배선 계획, 단계별 줄 세우기, A*와 rip-up 경로, 기둥 배치까지 합니다. 검증을 통과한 초안만 내지만 최적이라는 보장은 없습니다 |
 | `guide layout.json` | 게임에서 따라 짓는 건설 안내서(HTML 한 파일) |
-| `render layout.json` | SVG와 좌표표·건설 순서(Markdown). 창고 출력 포트·코어 출력 포트에는 꺼내는 품목과 양을 적고(코어는 포트마다 딱지), 건설 순서와 `guide`에도 포트별 출력 품목 설정을 넣습니다 |
+| `render layout.json` | SVG와 좌표표·건설 순서(Markdown). 창고 출력 포트·코어 출력 포트에는 꺼내는 품목을 적고(코어는 포트마다 딱지. 출력 포트는 양을 정할 수 없어 품목만), 건설 순서와 `guide`에도 포트별 출력 품목 설정을 넣습니다 |
 
 ### 점수
 비교 기준은 층 비교입니다(`score.tiers`): 오류 → 목표 미달 PPM → 규칙 감점 → 면적 → 줄 칸 → 다리·기둥. 위층이 같을 때만 아래층을 봅니다.
