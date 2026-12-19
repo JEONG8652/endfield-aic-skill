@@ -19,7 +19,7 @@ from . import validate as V
 from .render import display_name
 
 TIER_NAMES = ["오류", "목표 미달 PPM", "규칙 감점", "면적", "줄 칸", "다리·기둥"]
-RULE_PARTS = ("straddle", "ring", "ring_conduit", "zone_waste")
+RULE_PARTS = ("straddle", "ring", "ring_conduit", "zone_waste", "natural_excess")
 MAP_MAX = (80, 60)
 FAR_GAP = 4          # 짝 설비 사이 빈 칸이 이보다 많으면 "멀리 떨어짐"(줄이 지나갈 간격 2~4칸 기준)
 TOP_DETOURS = 5
@@ -189,6 +189,11 @@ def build(v) -> dict:
         if v._in_ring(p):
             w = "ring_conduit" if p.m["id"] in V.CONDUIT_IN | V.CONDUIT_OUT else "ring"
             rule.append(f"테두리 설비 {p.uid}(감점 {V.Validator.SCORE_WEIGHTS[w]:g})")
+    for row in v.report.get("natural_outlets", []):
+        extra = row["outlets"] - row["need"]
+        if extra > 0:
+            rule.append(f"자연채취 출구 {row['item']} {row['outlets']}개(필요 {row['need']}개, 감점 "
+                        f"{extra * V.Validator.SCORE_WEIGHTS['natural_excess']:g}) → 출구 하나에서 파이프 분류기·컨트롤 포트로 나눠 쓰기")
     for z in getattr(v, "zones", []):
         cells = V.rect_cells(z["rect"])
         conv = V.ENV_CONVERT.get(z.get("kind")) or {}

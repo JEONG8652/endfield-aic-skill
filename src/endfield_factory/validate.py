@@ -930,8 +930,7 @@ class Validator:
         ins = self.by_dst.get(p.uid, [])
         inflow = sum(flow[x["id"]] for x in ins)
         if mid in SPLITTERS:
-            outs = self.by_src.get(p.uid, [])
-            return inflow / max(1, len(outs))
+            return self._split_share(p, ln, inflow)
         if mid in CONVERGERS:
             return inflow
         if mid in ADMISSIONS:
@@ -963,6 +962,46 @@ class Validator:
             return 0.0
         same = [x for x in self.by_src.get(p.uid, []) if x["item"] == ln["item"]]
         return v * util[p.uid] / max(1, len(same))
+
+    def _line_cap(self, ln, depth=0) -> float:
+        """줄이 받아 갈 수 있는 최대량: 컨트롤 포트(통과 속도)로 가면 그 속도, 분류기로 가면 그 출력들의 합, 그 밖은 무한."""
+        d = ln.get("dst")
+        if not isinstance(d, tuple) or depth > 32:
+            return math.inf
+        q = d[0]
+        if q.m["id"] in ADMISSIONS and q.spec.get("rate"):
+            return float(q.spec["rate"])
+        if q.m["id"] in SPLITTERS:
+            return sum(self._line_cap(x, depth + 1) for x in self.by_src.get(q.uid, []))
+        return math.inf
+
+    def _split_share(self, p, ln, inflow) -> float:
+        """분류기 분배: 똑같이 나누되, 컨트롤 포트 속도에 막힌 줄의 남는 몫은 나머지 줄로 간다(물 채우기).
+        재희 님 2026-12-19 예: 자연채취 120 → 분류기·속도 조절로 60·54·6."""
+        outs = self.by_src.get(p.uid, [])
+        if not outs:
+            return 0.0
+        ids = [x["id"] for x in outs]
+        share = dict(zip(ids, self._fill(inflow, [self._line_cap(x) for x in outs])))
+        return share.get(ln["id"], 0.0)
+
+    @staticmethod
+    def _fill(inflow: float, caps: list) -> list:
+        """물 채우기: inflow 를 똑같이 나누되 cap 보다 작게 받는 줄은 cap 만, 남는 몫은 나머지 줄로. caps 순서대로 돌려준다."""
+        out = [0.0] * len(caps)
+        left, open_ = inflow, sorted(range(len(caps)), key=lambda i: caps[i])
+        while open_:
+            each = left / len(open_)
+            i = open_[0]
+            if caps[i] < each:
+                out[i] = caps[i]
+                left -= caps[i]
+                open_.pop(0)
+                continue
+            for j in open_:
+                out[j] = each
+            break
+        return out
 
     # -- 5. 환경 -------------------------------------------------------------
     def _zone_conversions(self):
@@ -1152,10 +1191,73 @@ class Validator:
             if cap is not None and v > cap + 1e-6:
                 self.err("채취 상한", f"{it} {fmt(v)} PPM > {self.region} 상한 {fmt(cap)} PPM")
         self.report["extraction"] = rows
+        self._natural_excess()
+
+    def _natural_excess(self):
+        """자연채취 출구는 최소로(재희 님 2026-12-19).
+        기체: 거점에 기체 수집 묶음 자료(data/bases.json natural_gas, 묶음마다 암관 1개의 PPM)가 있으면
+        출구 수 ≤ 묶음 수, 출구마다 흘린 양 ≤ 묶음 PPM(큰 것끼리 짝)이 아니면 오류, 필요 출구 = 큰 묶음부터 합계를 채우는 개수.
+        자료가 없으면 ⌈합계 ÷ 120⌉. 분류기·컨트롤 포트로 나눠 쓴다.
+        액체: 30 배수로 깔끔하게 쓰도록 ⌈합계 ÷ 120⌉과 ⌈받는 설비 수 ÷ 4⌉ 중 큰 값까지."""
+        flow = getattr(self, "flow", {})
+        gas = {it for it, v in ((self.regions.get(self.region) or {}).get("extraction_ppm") or {}).items()
+               if "기체 수집기" in (v.get("machine") or "")}
+        veins = (self.base or {}).get("natural_gas")
+        bname = (self.base or {}).get("name_ko") or (self.base or {}).get("id", "")
+        by_item: dict = {}
+        for p in getattr(self, "natural_out", []):
+            for ln in self.by_src.get(p.uid, []):
+                d = by_item.setdefault(ln["item"], {"outlets": {}, "ppm": 0.0})
+                d["outlets"][p.uid] = d["outlets"].get(p.uid, 0.0) + flow.get(ln["id"], 0.0)
+                d["ppm"] += flow.get(ln["id"], 0.0)
+        self.natural_excess = 0
+        rows = []
+        for it, d in sorted(by_item.items()):
+            n = len(d["outlets"])
+            need = max(1, math.ceil(d["ppm"] / PIPE_PPM - 1e-9))
+            users = sum(1 for q in self.placed.values() if any(io["item"] == it for r in q.recipes for io in r["inputs"]))
+            row = {"item": it, "outlets": n, "need": need, "ppm": round(d["ppm"], 4), "users": users}
+            if it not in gas:
+                need = row["need"] = max(need, math.ceil(users / 4))
+            elif veins is not None:
+                caps = sorted(veins.get(it, []), reverse=True)
+                row["veins_ppm"] = caps
+                outs = sorted(d["outlets"].items(), key=lambda kv: -kv[1])
+                if not caps:
+                    self.err("거점 채취 지점 없음", f"{bname}에는 {it} 채취 지점이 없습니다(자연채취 출구 {n}개)",
+                             ", ".join(sorted(d["outlets"])), [], "그 기체가 있는 거점에서 만들거나, 고체-기체 전환기 등으로 만드세요")
+                elif d["ppm"] > sum(caps) + 1e-6:
+                    self.err("거점 채취 상한", f"{it} {fmt(d['ppm'])} PPM > {bname} 채취 묶음 합 {fmt(sum(caps))} PPM"
+                             f"(묶음 {'·'.join(fmt(c) for c in caps)})", ", ".join(sorted(d["outlets"])), [])
+                elif n > len(caps):
+                    self.err("채취 지점 초과", f"{it}: 자연채취 출구 {n}개 > {bname} 채취 묶음 {len(caps)}개"
+                             f"({'·'.join(fmt(c) for c in caps)} PPM)", ", ".join(sorted(d["outlets"])), [],
+                             "묶음마다 암관 1개. 분류기·컨트롤 포트로 나눠 쓰세요")
+                else:
+                    for (uid, f), c in zip(outs, caps):
+                        if f > c + 1e-6:
+                            self.err("암관 채취량", f"{it}: 자연채취 출구 {uid} {fmt(f)} PPM > 짝지은 채취 묶음 {fmt(c)} PPM"
+                                     f"({bname} 묶음 {'·'.join(fmt(x) for x in caps)})", uid, [])
+                acc, k = 0.0, 0
+                for c in caps:
+                    if acc >= d["ppm"] - 1e-6:
+                        break
+                    acc += c
+                    k += 1
+                need = row["need"] = max(1, k)
+            rows.append(row)
+            if n > need:
+                self.natural_excess += n - need
+                how = ("파이프 분류기와 컨트롤 포트(통과 속도)로 나눠 쓰세요. 예: 출구 120 → 분류기 → 60·54·6. 멀면 거점 안 암관 짝으로 옮김"
+                       if it in gas else "30 배수로 나눠 쓰고, 설비 4대마다 출구 1개 정도로 분류기를 쓰세요")
+                self.warn("자연채취 출구 과다", f"{it}: 자연채취 출구 {n}개 > 필요 {need}개(합계 {fmt(d['ppm'])} PPM"
+                          + ("" if it in gas else f", 받는 설비 {users}대") + ")",
+                          ", ".join(sorted(d["outlets"])), [], how)
+        self.report["natural_outlets"] = rows
 
     # -- 점수 ----------------------------------------------------------------
     SCORE_WEIGHTS = {"area": 1.0, "belt_cells": 1.0, "pipe_cells": 1.0, "bridges": 6.0, "poles": 4.0,
-                     "straddle": 50.0, "ring": 30.0, "ring_conduit": 50.0, "zone_waste": 2.0,
+                     "straddle": 50.0, "ring": 30.0, "ring_conduit": 50.0, "zone_waste": 2.0, "natural_excess": 50.0,
                      "target_shortfall_ppm": 100.0}
 
     def _zone_waste(self) -> int:
@@ -1176,7 +1278,7 @@ class Validator:
         """배치안 비교용 점수. 오류 0 이 먼저이고, 그다음 cost 가 낮을수록 좋다.
         cost = 사용 면적(모든 설비·줄·기둥을 감싸는 사각형) + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥
                + 50×부지 경계에 걸친 설비 + 30×테두리(부지 밖)에 놓은 설비(부득이할 때만 밖에) + 50×테두리 암관
-               + 2×명회로 영역 낭비 칸(5×5 영역에서 변환 대상 품목 벨트가 지나지 않는 칸, 겹친 영역은 하나로)
+               + 50×자연채취 출구 과다 + 2×명회로 영역 낭비 칸(5×5 영역에서 변환 대상 품목 벨트가 지나지 않는 칸, 겹친 영역은 하나로)
                + 100×목표 미달 PPM(layout 에 "targets" 가 있을 때)."""
         cells = set()
         for p in self.placed.values():
@@ -1207,6 +1309,7 @@ class Validator:
                  "ring": sum(1 for p in self.placed.values() if self._in_ring(p) and p.m["id"] not in CONDUIT_IN | CONDUIT_OUT),
                  "ring_conduit": sum(1 for p in self.placed.values() if self._in_ring(p) and p.m["id"] in CONDUIT_IN | CONDUIT_OUT),
                  "zone_waste": self._zone_waste(),
+                 "natural_excess": getattr(self, "natural_excess", 0),
                  "target_shortfall_ppm": sum(shortfall.values())}
         cost = sum(self.SCORE_WEIGHTS[k] * v for k, v in parts.items())
         utils = [u for uid, u in getattr(self, "util", {}).items()
@@ -1242,6 +1345,7 @@ def validate_layout(layout: dict, data_dir: Path | None = None) -> dict:
 COST_LABEL = [("area", "면적", "칸"), ("belt_cells", "벨트", "칸"), ("pipe_cells", "파이프", "칸"), ("bridges", "다리", "개"),
               ("poles", "기둥", "개"), ("straddle", "경계 걸침", "대"), ("ring", "테두리 설비", "대"),
               ("ring_conduit", "테두리 암관", "개"), ("zone_waste", "명회로 낭비", "칸"),
+              ("natural_excess", "자연채취 출구 과다", "개"),
               ("target_shortfall_ppm", "목표 미달", " PPM")]
 
 

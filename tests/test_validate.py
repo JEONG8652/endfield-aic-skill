@@ -301,9 +301,9 @@ class TestPurifierNode(unittest.TestCase):
 
     def test_natural_outlet(self):
         """자연채취: 바깥 입구 없이 부지 안 암관 출구만(link 없음). 지역 채취 상한에 들어감."""
-        L = {"region": "무릉", "base": "무릉성",
+        L = {"region": "무릉", "base": "옛댐",      # 식양 기체 채취 묶음 80·70
              "machines": [{"uid": "O", "id": "udpipe_unloader_1", "x": 10, "y": 10},
-                          {"uid": "코어", "id": "sp_hub_1", "x": 70, "y": 70}],
+                          {"uid": "코어", "id": "sp_sub_hub_1", "x": 50, "y": 50}],
              "belts": [], "poles": [],
              "pipes": [{"id": "g", "item": "식양 기체", "rate": 60, "to": "external", "path": [[13, 11], [14, 11]]}]}
         res = run(L)
@@ -313,7 +313,7 @@ class TestPurifierNode(unittest.TestCase):
         bad = dict(L, machines=L["machines"] + [{"uid": f"O{k}", "id": "udpipe_unloader_1", "x": 10, "y": 10 + 5 * k} for k in (1, 2)],
                    pipes=[{"id": f"g{k}", "item": "식양 기체", "rate": 120, "to": "external",
                            "path": [[13, 11 + 5 * k], [14, 11 + 5 * k]]} for k in range(3)])
-        self.assertIn("채취 상한", codes(run(bad)))     # 360 > 340
+        self.assertIn("거점 채취 상한", codes(run(bad)))     # 360 > 옛댐 80 + 70
         bad = dict(L, pipes=[dict(L["pipes"][0], item="청정수", rate=60), ])
         self.assertTrue(run(bad)["ok"])               # 청정수도 자연채취
         bad = dict(L, pipes=[dict(L["pipes"][0], item="오염수")])
@@ -324,6 +324,42 @@ class TestPurifierNode(unittest.TestCase):
         ext_l = dict(L, machines=L["machines"][1:], pipes=[{"id": "g", "item": "식양 기체", "from": "external", "rate": 6,
                                                            "to": "external", "path": [[13, 11], [14, 11]]}])
         self.assertIn("자연채취는 암관으로", {w["code"] for w in run(ext_l)["warnings"]})
+
+    def test_natural_excess(self):
+        """자연채취 출구는 최소로(재희 님 2026-12-19). 기체는 거점 채취 묶음(data/bases.json natural_gas)마다 암관 1개:
+        옛댐 식양 기체 80·70. 넘는 출구는 경고 + 출구당 50점, 묶음 수·묶음 PPM 초과는 오류. 액체는 ceil(합계/120)과 ceil(받는 설비/4)."""
+        def lay(rates, item="식양 기체", base="옛댐"):
+            return {"region": "무릉", "base": base,
+                    "machines": [{"uid": f"O{k}", "id": "udpipe_unloader_1", "x": 10, "y": 10 + 5 * k} for k in range(len(rates))]
+                    + [{"uid": "코어", "id": "sp_hub_1" if base == "무릉성" else "sp_sub_hub_1", "x": 50, "y": 50}],
+                    "belts": [], "poles": [],
+                    "pipes": [{"id": f"g{k}", "item": item, "rate": r, "to": "external",
+                               "path": [[13, 11 + 5 * k], [14, 11 + 5 * k]]} for k, r in enumerate(rates)]}
+        res = run(lay([30]))
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertNotIn("자연채취 출구 과다", {w["code"] for w in res["warnings"]})
+        self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
+        res = run(lay([30, 30]))                # 60 PPM 은 80 묶음 하나로 충분
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertIn("자연채취 출구 과다", {w["code"] for w in res["warnings"]})
+        self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 1)
+        self.assertIn("natural_excess", res["report"]["score"]["points"])
+        res = run(lay([80, 70]))                # 150 PPM → 80 + 70 두 묶음 다
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
+        self.assertIn("암관 채취량", codes(run(lay([90, 50]))))       # 90 > 80 묶음
+        self.assertIn("채취 지점 초과", codes(run(lay([20, 20, 20]))))  # 옛댐 식양 기체 묶음은 2개
+        self.assertIn("거점 채취 지점 없음", codes(run(lay([30], base="무릉성"))))
+        self.assertTrue(run(lay([80], item="비활성 기체", base="무릉성"))["ok"])
+        res = run(lay([30, 30], item="청정수"))  # 액체도 받는 설비가 없으면 1개로 충분
+        self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 1)
+
+    def test_splitter_water_filling(self):
+        """분류기: 컨트롤 포트로 막힌 줄의 남는 몫은 다른 줄로(120 → 6, 54, 60)."""
+        V_ = V.Validator({"machines": [], "belts": [], "pipes": [], "poles": []}, MACHINES, RECIPES, REGIONS)
+        self.assertEqual(sorted(V_._fill(120.0, [6.0, 54.0, float("inf")])), [6.0, 54.0, 60.0])
+        self.assertEqual(sorted(V_._fill(120.0, [float("inf")] * 3)), [40.0, 40.0, 40.0])
+        self.assertEqual(sorted(V_._fill(30.0, [6.0, float("inf")])), [6.0, 24.0])
 
 
 class TestWarehouse(unittest.TestCase):
