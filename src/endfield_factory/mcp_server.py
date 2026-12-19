@@ -18,7 +18,7 @@ import traceback
 from pathlib import Path
 
 SERVER_NAME = "endfield-factory"
-SERVER_VERSION = "0.4.0"
+SERVER_VERSION = "0.5.0"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 _S = {"type": "string"}
@@ -47,8 +47,9 @@ TOOLS = [
            "json": {**_B, "description": "JSON 으로 출력"},
            "save_json": {**_S, "description": "JSON 결과를 이 경로에 저장(draft from_rates 입력용)"}}),
     _tool("validate",
-          "layout.json 검증: 오류·경고(문제 칸과 '→ 고치는 방법')와 점수(cost, 낮을수록 좋음). 통과해야만 결과로 낸다.",
-          {"layout": _LAYOUT, "json": _B}, ["layout"]),
+          "layout.json 검증: 오류·경고(문제 칸과 '→ 고치는 방법'), 층 비교(오류 → 목표 미달 → 규칙 감점 → 면적 → 줄 칸 → 다리·기둥), "
+          "효율(하한 대비 배율·활용률), 고칠 곳 목록과 글자 지도, 참고 점수 cost. prev 를 주면 이전 시도와 비교. 통과해야만 결과로 낸다.",
+          {"layout": _LAYOUT, "prev": {**_S, "description": "이전 시도 layout.json 경로(비교용)"}, "json": _B}, ["layout"]),
     _tool("ports",
           "설비 포트 목록: 포트 칸, 면, 줄이 시작/끝나야 할 칸, 연결 여부. 좌표를 머리로 맞추지 말고 이것을 쓴다.",
           {"layout": _LAYOUT, "uid": {**_S, "description": "특정 설비만"}, "json": _B}, ["layout"]),
@@ -112,6 +113,7 @@ def _argv(name: str, a: dict) -> list[str]:
         return out
     out.append(_path(a["layout"]))
     if name == "validate":
+        opt("prev", "--prev", _path)
         flag("json", "--json")
     elif name == "ports":
         opt("uid", "--uid")

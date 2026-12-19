@@ -237,6 +237,9 @@ class Validator:
         self._environments()
         self._region()
         self._score()
+        from . import feedback as FB    # 고칠 곳 목록·층 비교(재희 님 2026-12-19 1단계)
+        self.report["score"]["tiers"] = FB.tiers(self.report["score"])
+        self.report["feedback"] = FB.build(self)
         errors = [i for i in self.issues if i.level == "error"]
         return {"ok": not errors, "errors": [i.__dict__ for i in errors],
                 "warnings": [i.__dict__ for i in self.issues if i.level == "warn"],
@@ -1219,6 +1222,7 @@ class Validator:
             "min_util": round(min(utils), 4) if utils else None,
             "power_margin": round(pw.get("generated", 0) - pw.get("demand", 0), 3) if pw else None,
         }
+        self.report["score"]["points"] = {k: round(self.SCORE_WEIGHTS[k] * v, 4) for k, v in parts.items()}
 
     # -- 기타 ----------------------------------------------------------------
     def _name(self, p):
@@ -1235,6 +1239,30 @@ def validate_layout(layout: dict, data_dir: Path | None = None) -> dict:
     return res
 
 
+COST_LABEL = [("area", "면적", "칸"), ("belt_cells", "벨트", "칸"), ("pipe_cells", "파이프", "칸"), ("bridges", "다리", "개"),
+              ("poles", "기둥", "개"), ("straddle", "경계 걸침", "대"), ("ring", "테두리 설비", "대"),
+              ("ring_conduit", "테두리 암관", "개"), ("zone_waste", "명회로 낭비", "칸"),
+              ("target_shortfall_ppm", "목표 미달", " PPM")]
+
+
+def score_breakdown(sc: dict, all_parts: bool = False) -> list[str]:
+    """cost 성분: '면적 24×23=552점', '다리 4×6=24점' … (값이 0인 항목은 all_parts 일 때만)."""
+    p, w = sc["parts"], sc["weights"]
+    out = []
+    for k, name, unit in COST_LABEL:
+        val = p.get(k, 0)
+        if not val and not all_parts:
+            continue
+        pts = w[k] * val
+        if k == "area":
+            out.append(f"면적 {sc['bbox']['w']}×{sc['bbox']['h']}={fmt(pts)}점")
+        elif w[k] == 1:
+            out.append(f"{name} {fmt(val)}{unit}={fmt(pts)}점")
+        else:
+            out.append(f"{name} {fmt(val)}{unit}×{fmt(w[k])}={fmt(pts)}점")
+    return out or ["0점"]
+
+
 def render_text(res: dict) -> str:
     L = ["검증 통과" if res["ok"] else f"검증 실패: 오류 {len(res['errors'])}건"]
     for i in res["errors"]:
@@ -1247,17 +1275,14 @@ def render_text(res: dict) -> str:
     sc = res.get("score")
     if sc:
         p = sc["parts"]
-        L.append(f"점수 cost {fmt(sc['cost'])} (낮을수록 좋음): 면적 {sc['bbox']['w']}×{sc['bbox']['h']}={p['area']}, "
-                 f"벨트 {p['belt_cells']}칸, 파이프 {p['pipe_cells']}칸, 브릿지 {p['bridges']}, 기둥 {p['poles']}"
-                 + (f", 경계 걸침 {p['straddle']}" if p.get("straddle") else "")
-                 + (f", 테두리 설비 {p['ring']}" if p.get("ring") else "")
-                 + (f", 테두리 암관 {p['ring_conduit']}" if p.get("ring_conduit") else "")
-                 + (f", 명회로 낭비 {p['zone_waste']}칸" if p.get("zone_waste") else "")
-                 + (f", 목표 미달 {fmt(p['target_shortfall_ppm'])} PPM" if p["target_shortfall_ppm"] else ""))
+        L.append(f"점수 cost {fmt(sc['cost'])} (참고값, 낮을수록 좋음) = " + " + ".join(score_breakdown(sc)))
         if sc["outputs_ppm"]:
             L.append("  창고로 들어감(반출): " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["outputs_ppm"].items()))
         if sc["inputs_ppm"]:
             L.append("  창고에서 나옴(공급): " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["inputs_ppm"].items()))
+    if rep.get("feedback"):
+        from . import feedback as FB
+        L.extend(FB.render(rep["feedback"]))
     if rep.get("power"):
         pw = rep["power"]
         L.append(f"전력: 소비 {fmt(pw['demand'])} / 발전 {fmt(pw['generated'])}")
@@ -1277,14 +1302,23 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="efcli validate", description="배치 검증기")
     ap.add_argument("layout", type=Path)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--prev", type=Path, help="이전 시도 layout.json: 층마다 변화, 움직인 설비, 길이가 바뀐 줄을 함께 보여 줌")
     a = ap.parse_args(argv)
     layout = json.loads(a.layout.read_text(encoding="utf-8"))
     res = validate_layout(layout)
     res.pop("_validator", None)
+    cmp_lines = []
+    if a.prev:
+        from . import feedback as FB
+        prev_layout = json.loads(a.prev.read_text(encoding="utf-8"))
+        prev = validate_layout(prev_layout)
+        prev.pop("_validator", None)
+        cmp_lines = FB.compare(res, prev, layout, prev_layout)
+        res["compare"] = cmp_lines
     if a.json:
         print(json.dumps(res, ensure_ascii=False, indent=1, default=list))
     else:
-        sys.stdout.write(render_text(res))
+        sys.stdout.write(render_text(res) + "".join(x + "\n" for x in cmp_lines))
     return 0 if res["ok"] else 1
 
 
