@@ -35,6 +35,25 @@ class TestTiers(unittest.TestCase):
         self.assertIn("cost", res["score"])     # 참고값으로 계속 냄
 
 
+class TestCostBreakdown(unittest.TestCase):
+    def test_points_sum_to_cost(self):
+        res = check(load("examples/layout/canyon_battery_6.layout.json"))
+        sc = res["score"]
+        self.assertAlmostEqual(sum(sc["points"].values()), sc["cost"], places=2)
+        line = next(x for x in V.render_text(res).splitlines() if x.startswith("점수 cost"))
+        self.assertIn("면적 24×23=552점", line)
+        self.assertIn("다리 4개×6=24점", line)
+        self.assertIn("기둥 3개×4=12점", line)
+
+    def test_rule_parts_shown(self):
+        L = {"region": "무릉", "base": "무릉성", "belts": [], "pipes": [], "poles": [],
+             "machines": [{"uid": "A", "id": "liquid_cleaner_1", "x": 2, "y": -8},
+                          {"uid": "M", "id": "magic_spawner_1", "x": 30, "y": 30, "rot": 180, "mode": "ming"}]}
+        parts = V.score_breakdown(check(L)["score"])
+        self.assertIn("테두리 설비 1대×30=30점", parts)
+        self.assertIn("명회로 낭비 25칸×2=50점", parts)
+
+
 class TestFeedback(unittest.TestCase):
     def test_battery_hotspots(self):
         res = check(load("examples/layout/canyon_battery_6.layout.json"))
