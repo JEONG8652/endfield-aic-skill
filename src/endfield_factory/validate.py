@@ -73,8 +73,11 @@ NODE_MAX_IN_PORTS, NODE_MAX_OUT_PORTS, NODE_MAX_IN_PPM = 3, 1, 360.0
 NODE_BASE = "wuling_protocol_core"   # 정수 노드는 무릉성에서만 잇는다(재희 님 2026-12-18)
 # 거점 테두리에 놓을 수 있는 설비: machines.json region_tags 의 OuterRingAllowed(IP 표시).
 # 재희 님 확인 2026-12-18: 양수기·암관·기체 수집기·오염수 처리기·저장 탱크·분류기·합류기·파이프 컨트롤 포트.
-# 정수 노드에 잇는 암관은 부지 안
+# 암관도 테두리에 놓을 수 있으나 점수 50(재희 님 2026-12-19). 양수기·기체 수집기는 부지 안 금지(INNER_BAN_TAG)
 RING_TAG = "OuterRingAllowed"
+# 부지 안에 놓을 수 없는 설비(IP region_tags). 양수기·산성 양수기·기체 수집기·정수 노드.
+# 재희 님 확인 2026-12-19: "어차피 못놓고 놓을 이유도 전혀 없어"
+INNER_BAN_TAG = "InnerRingNotAllowed"
 # 창고·코어(재희 님 확인 2026-12-18). 같은 지역(무릉 / 4번 협곡)의 모든 거점이 창고 하나를 공유한다.
 CORE_MAIN, CORE_SUB = "sp_hub_1", "sp_sub_hub_1"     # 프로토콜 코어 / 서브 코어(9×9, 거점마다 1개, 뺄 수 없음)
 CORES = {CORE_MAIN, CORE_SUB}
@@ -305,8 +308,13 @@ class Validator:
         lb = self.line_bounds
         self.straddle = []
         for p in self.placed.values():
-            # 암관은 무조건 부지 안(재희 님 2026-12-19). 그 밖의 테두리용 설비는 부득이할 때만 테두리에(점수 감점)
-            in_ring_ok = (ring and RING_TAG in (p.m.get("region_tags") or []) and p.m["id"] not in CONDUIT_IN | CONDUIT_OUT)
+            # 테두리용 설비는 부득이할 때만 테두리에(점수 감점: 설비 30, 암관 50 — 재희 님 2026-12-19)
+            in_ring_ok = bool(ring and RING_TAG in (p.m.get("region_tags") or []))
+            if ring and W is not None and INNER_BAN_TAG in (p.m.get("region_tags") or []):
+                inner = sorted(c for c in p.cells if 0 <= c[0] < W and 0 <= c[1] < H)
+                if inner:
+                    self.err("부지 안 금지", f"{self._name(p)}는 부지 안에 놓을 수 없습니다(칸 {inner[0]} 등 {len(inner)}칸이 부지 안)",
+                             p.uid, inner, f"설비 전체를 경계 밖 테두리({ring}칸)로 옮기세요. 거점 안으로는 암관이나 파이프로 들여옵니다")
             if in_ring_ok and W is not None:
                 inside = sum(1 for c in p.cells if 0 <= c[0] < W and 0 <= c[1] < H)
                 if 0 < inside < len(p.cells):
@@ -320,8 +328,8 @@ class Validator:
                 if W is not None and not (0 <= c[0] < W and 0 <= c[1] < H):
                     self.err("영역 밖", f"{self._name(p)} 칸 {c}가 영역({W}×{H}) 밖입니다", p.uid, [c],
                              "설비를 영역 안으로 옮기거나 area 를 넓히세요"
-                             + (f"(경계 밖 테두리 {ring}칸에는 벨트·파이프와 테두리용 설비(양수기·기체 수집기·오염수 처리기·"
-                                f"저장 탱크·분류기·합류기·파이프 컨트롤 포트)만 놓을 수 있습니다. 암관은 부지 안)" if ring else ""))
+                             + (f"(경계 밖 테두리 {ring}칸에는 벨트·파이프와 테두리용 설비(양수기·기체 수집기·암관·오염수 처리기·"
+                                f"저장 탱크·분류기·합류기·파이프 컨트롤 포트)만 놓을 수 있습니다)" if ring else ""))
                     break
             for c in p.cells & blocked:
                 what = "창고 입출력 라인 칸" if c in self.warehouse else "막힌 칸"
@@ -1142,12 +1150,12 @@ class Validator:
 
     # -- 점수 ----------------------------------------------------------------
     SCORE_WEIGHTS = {"area": 1.0, "belt_cells": 1.0, "pipe_cells": 1.0, "bridges": 6.0, "poles": 4.0,
-                     "straddle": 50.0, "ring": 30.0, "target_shortfall_ppm": 100.0}
+                     "straddle": 50.0, "ring": 30.0, "ring_conduit": 50.0, "target_shortfall_ppm": 100.0}
 
     def _score(self):
         """배치안 비교용 점수. 오류 0 이 먼저이고, 그다음 cost 가 낮을수록 좋다.
         cost = 사용 면적(모든 설비·줄·기둥을 감싸는 사각형) + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥
-               + 50×부지 경계에 걸친 설비 + 30×테두리(부지 밖)에 놓은 설비(부득이할 때만 밖에)
+               + 50×부지 경계에 걸친 설비 + 30×테두리(부지 밖)에 놓은 설비(부득이할 때만 밖에) + 50×테두리 암관
                + 100×목표 미달 PPM(layout 에 "targets" 가 있을 때)."""
         cells = set()
         for p in self.placed.values():
@@ -1175,7 +1183,9 @@ class Validator:
         pw = self.report.get("power") or {}
         parts = {"area": bbox["w"] * bbox["h"], "belt_cells": belt, "pipe_cells": pipe, "bridges": bridges,
                  "poles": poles, "straddle": len(getattr(self, "straddle", [])),
-                 "ring": sum(1 for p in self.placed.values() if self._in_ring(p)), "target_shortfall_ppm": sum(shortfall.values())}
+                 "ring": sum(1 for p in self.placed.values() if self._in_ring(p) and p.m["id"] not in CONDUIT_IN | CONDUIT_OUT),
+                 "ring_conduit": sum(1 for p in self.placed.values() if self._in_ring(p) and p.m["id"] in CONDUIT_IN | CONDUIT_OUT),
+                 "target_shortfall_ppm": sum(shortfall.values())}
         cost = sum(self.SCORE_WEIGHTS[k] * v for k, v in parts.items())
         utils = [u for uid, u in getattr(self, "util", {}).items()
                  if self.placed.get(uid) and self.placed[uid].recipes]
@@ -1220,6 +1230,9 @@ def render_text(res: dict) -> str:
         p = sc["parts"]
         L.append(f"점수 cost {fmt(sc['cost'])} (낮을수록 좋음): 면적 {sc['bbox']['w']}×{sc['bbox']['h']}={p['area']}, "
                  f"벨트 {p['belt_cells']}칸, 파이프 {p['pipe_cells']}칸, 브릿지 {p['bridges']}, 기둥 {p['poles']}"
+                 + (f", 경계 걸침 {p['straddle']}" if p.get("straddle") else "")
+                 + (f", 테두리 설비 {p['ring']}" if p.get("ring") else "")
+                 + (f", 테두리 암관 {p['ring_conduit']}" if p.get("ring_conduit") else "")
                  + (f", 목표 미달 {fmt(p['target_shortfall_ppm'])} PPM" if p["target_shortfall_ppm"] else ""))
         if sc["outputs_ppm"]:
             L.append("  창고로 들어감(반출): " + ", ".join(f"{k} {fmt(v)}" for k, v in sc["outputs_ppm"].items()))

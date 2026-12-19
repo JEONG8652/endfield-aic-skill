@@ -229,10 +229,15 @@ class TestPurifierNode(unittest.TestCase):
         self.assertEqual(res["report"]["score"]["parts"]["ring"], 1)   # 부득이할 때만 밖에: 감점 30
         self.assertNotIn("전력 미연결", codes(res))
         self.assertEqual(res["report"]["power"]["ring_unchecked"], ["A"])
-        L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": 30}])
+        L = dict(base, machines=[{"uid": "A", "id": "liquid_cleaner_1", "x": 2, "y": 30}])
         self.assertIn("전력 미연결", codes(run(L)))
+        # 양수기·산성 양수기·기체 수집기는 부지 안 금지(IP InnerRingNotAllowed, 재희 님 2026-12-19)
+        for mid in ("water_pump_1", "water_pump_acid_2", "gas_pump_1"):
+            for y in (30, -1):
+                L = dict(base, machines=[{"uid": "A", "id": mid, "x": 2, "y": y}])
+                self.assertIn("부지 안 금지", codes(run(L)), (mid, y))
         # 부지 경계에 걸친 설비: 경고 + 감점, 전력은 엄격히 검사
-        L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": -1}])
+        L = dict(base, machines=[{"uid": "A", "id": "liquid_cleaner_1", "x": 2, "y": -1}])
         res = run(L)
         self.assertIn("부지 경계 걸침", {w["code"] for w in res["warnings"]})
         self.assertIn("전력 미연결", codes(res))
@@ -265,9 +270,13 @@ class TestPurifierNode(unittest.TestCase):
         self.assertIn("암관 짝 없음", codes(run(bad)))
         nolink = dict(L, machines=[{**L["machines"][0], "link": None}, L["machines"][1]])
         self.assertIn("암관 짝 없음", codes(run(nolink)))
-        # 암관은 무조건 부지 안(재희 님 2026-12-19)
-        ring = dict(L, machines=[{**L["machines"][0], "y": -5}] + L["machines"][1:])
-        self.assertIn("영역 밖", codes(run(ring)))
+        # 테두리 암관도 가능하지만 설비당 점수 50(재희 님 2026-12-19)
+        ring = dict(L, machines=[{**L["machines"][0], "y": -5}] + L["machines"][1:],
+                    pipes=[dict(L["pipes"][0], path=[[8, -4], [9, -4]])] + L["pipes"][1:])
+        res = run(ring)
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual(res["report"]["score"]["parts"]["ring_conduit"], 1)
+        self.assertEqual(res["report"]["score"]["parts"]["ring"], 0)
 
     def test_natural_outlet(self):
         """자연채취: 바깥 입구 없이 부지 안 암관 출구만(link 없음). 지역 채취 상한에 들어감."""

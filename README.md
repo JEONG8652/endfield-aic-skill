@@ -107,7 +107,7 @@ PYTHONPATH=src python3 -m endfield_factory.cli --help
 | `guide` | 단계별 건설 안내서 HTML |
 | `render` | SVG 그림과 좌표표·검증 결과(Markdown). 줄은 포트 면에서 시작해 화살촉이 설비에 닿고, 포트는 삼각형(입력 초록·출력 빨강, 파이프는 파란 테), 암관은 link와 짝 점선을 그립니다. 브라우저에서 설비·줄을 누르면 정보 상자가 뜹니다 |
 
-- **점수:** `cost` = 사용 면적 + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥 + 50×부지 경계에 걸친 설비 + 30×테두리 설비 + 100×목표 미달 PPM.
+- **점수:** `cost` = 사용 면적 + 벨트 칸 + 파이프 칸 + 6×브릿지 + 4×전력 기둥 + 50×부지 경계에 걸친 설비 + 30×테두리 설비 + 50×테두리 암관 + 100×목표 미달 PPM.
 - **거점·창고:** `layout.json`에 `"base"`(거점)를 적으면 부지·테두리 규칙과 창고·코어 규칙이 검사됩니다. 코어는 뺄 수 없고, 최종 생산품은 창고로 넣어야 합니다. 창고와 오가는 벨트는 창고 입력·출력 포트를 창고 입출력 라인에 붙여 씁니다. 같은 지역의 거점은 창고를 공유합니다(`docs/09_bases.md`).
 - **형식과 규칙:** `layout.json` 형식은 `skill/endfield-factory/reference/layout.md`에, 코드로 옮긴 게임 규칙은 `skill/endfield-factory/reference/rules.md`에 있습니다.
 - **명령줄:** 같은 도구를 `efcli <도구>`로도 쓸 수 있습니다. 예: `python3 -m endfield_factory.cli validate layout.json`.
