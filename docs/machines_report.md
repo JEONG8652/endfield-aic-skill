@@ -74,18 +74,18 @@ IP 커밋: `46b04917` / 설비 69개 (치트·농지·울타리·시험용 제�
 
 `belt_turn_cw_1x1`, `belt_turn_ccw_1x1`, `pipe_turn_cw_1x1`, `pipe_turn_ccw_1x1`, `udpipe_loader_1`, `udpipe_unloader_1`, `udpipe_loader_2`, `udpipe_unloader_2`, `liquid_storager_1`, `gas_storager_1`, `dumper_1`, `squirter_1`, `wonder_supply_port_1`
 
-창고·코어 7종(`sp_hub_1` 프로토콜 코어, `sp_sub_hub_1` 서브 코어, `storager_1` 프로토콜 저장함, `loader_1` 창고 입력 포트, `unloader_1` 창고 출력 포트, `log_hongs_bus` 창고 입출력 라인 기초 장치, `log_hongs_bus_source` 창고 입출력 핵심 장치)은 재희 님이 알려 준 정식 명칭을 붙였습니다(2026-12-18).
+창고·코어 7종(`sp_hub_1` 프로토콜 코어, `sp_sub_hub_1` 서브 코어, `storager_1` 프로토콜 저장함, `loader_1` 창고 입력 포트, `unloader_1` 창고 출력 포트, `log_hongs_bus` 창고 입출력 라인 기초 장치, `log_hongs_bus_source` 창고 입출력 핵심 장치)은 게임 정식 명칭을 붙였습니다.
 
 ## 명세 §6 게임 확인 요청(크기·포트·범위)
 
 | 설비 | IP 크기 | 포트(회전 0, [x,y] 면 방향 종류) | 범위 | 게임 확인 |
 | --- | --- | --- | --- | --- |
-| 정련로 (`furnance_1`) | 3×3 | 입 [2, 0] N belt<br>입 [1, 0] N belt<br>입 [0, 0] N belt<br>출 [2, 2] S belt<br>출 [1, 2] S belt<br>출 [0, 2] S belt | - | 2026-12-18 |
-| 정련로(액체) (`furnance_1_liquid`) | 3×3 | 입 [2, 0] N belt<br>입 [1, 0] N belt<br>입 [0, 0] N belt<br>입 [0, 1] W pipe<br>출 [2, 1] E pipe<br>출 [2, 2] S belt<br>출 [1, 2] S belt<br>출 [0, 2] S belt | - | 2026-12-18 |
-| 반응기 (`mix_pool_1`) | 5×5 | 출 [3, 4] S belt<br>출 [1, 4] S belt<br>입 [3, 0] N belt<br>입 [1, 0] N belt<br>출 [4, 3] E pipe<br>출 [4, 1] E pipe<br>입 [0, 3] W pipe<br>입 [0, 1] W pipe | - | 2026-12-18 |
-| 천화로 (`xiranite_oven_1`) | 5×5 | 입 [4, 0] N belt<br>입 [3, 0] N belt<br>입 [2, 0] N belt<br>입 [1, 0] N belt<br>입 [0, 0] N belt<br>입 [0, 2] W pipe<br>출 [4, 4] S belt<br>출 [3, 4] S belt<br>출 [2, 4] S belt<br>출 [1, 4] S belt<br>출 [0, 4] S belt | - | 2026-12-18 |
-| 명회로 (`magic_spawner_1`) | 5×5 | 입 [2, 0] N pipe | env x=9 y=0 5×5 | 2026-12-18 |
-| 분화 명회로 (`magic_spawner_2`) | 5×5 | 입 [2, 0] N pipe | env x=9 y=0 5×5<br>env x=0 y=9 5×5 | 2026-12-18 |
-| 균형로 (`magic_balancer_1`) | 5×5 | 입 [0, 0] N belt<br>입 [1, 0] N belt<br>입 [2, 0] N belt<br>입 [3, 0] N belt<br>입 [4, 0] N belt<br>출 [0, 4] S belt<br>출 [1, 4] S belt<br>출 [2, 4] S belt<br>출 [3, 4] S belt<br>출 [4, 4] S belt | - | 2026-12-18 |
-| 전력 기둥 (`power_diffuser_1`) | 2×2 | - | power x=-5 y=-5 12×12 | 2026-12-18 |
-| 내산성 양수기 II (`water_pump_acid_2`) | 3×3 | 출 [2, 1] E pipe | - | 2026-12-18 |
+| 정련로 (`furnance_1`) | 3×3 | 입 [2, 0] N belt<br>입 [1, 0] N belt<br>입 [0, 0] N belt<br>출 [2, 2] S belt<br>출 [1, 2] S belt<br>출 [0, 2] S belt | - | 확인 |
+| 정련로(액체) (`furnance_1_liquid`) | 3×3 | 입 [2, 0] N belt<br>입 [1, 0] N belt<br>입 [0, 0] N belt<br>입 [0, 1] W pipe<br>출 [2, 1] E pipe<br>출 [2, 2] S belt<br>출 [1, 2] S belt<br>출 [0, 2] S belt | - | 확인 |
+| 반응기 (`mix_pool_1`) | 5×5 | 출 [3, 4] S belt<br>출 [1, 4] S belt<br>입 [3, 0] N belt<br>입 [1, 0] N belt<br>출 [4, 3] E pipe<br>출 [4, 1] E pipe<br>입 [0, 3] W pipe<br>입 [0, 1] W pipe | - | 확인 |
+| 천화로 (`xiranite_oven_1`) | 5×5 | 입 [4, 0] N belt<br>입 [3, 0] N belt<br>입 [2, 0] N belt<br>입 [1, 0] N belt<br>입 [0, 0] N belt<br>입 [0, 2] W pipe<br>출 [4, 4] S belt<br>출 [3, 4] S belt<br>출 [2, 4] S belt<br>출 [1, 4] S belt<br>출 [0, 4] S belt | - | 확인 |
+| 명회로 (`magic_spawner_1`) | 5×5 | 입 [2, 0] N pipe | env x=9 y=0 5×5 | 확인 |
+| 분화 명회로 (`magic_spawner_2`) | 5×5 | 입 [2, 0] N pipe | env x=9 y=0 5×5<br>env x=0 y=9 5×5 | 확인 |
+| 균형로 (`magic_balancer_1`) | 5×5 | 입 [0, 0] N belt<br>입 [1, 0] N belt<br>입 [2, 0] N belt<br>입 [3, 0] N belt<br>입 [4, 0] N belt<br>출 [0, 4] S belt<br>출 [1, 4] S belt<br>출 [2, 4] S belt<br>출 [3, 4] S belt<br>출 [4, 4] S belt | - | 확인 |
+| 전력 기둥 (`power_diffuser_1`) | 2×2 | - | power x=-5 y=-5 12×12 | 확인 |
+| 내산성 양수기 II (`water_pump_acid_2`) | 3×3 | 출 [2, 1] E pipe | - | 확인 |

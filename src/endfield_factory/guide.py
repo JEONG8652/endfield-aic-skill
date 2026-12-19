@@ -67,15 +67,19 @@ def steps(v: V.Validator) -> list[dict]:
             if s.get("recipe"):
                 body.append(f"레시피: {s['recipe']}")
             if s.get("extra"):
-                body.append(s["extra"].lstrip(", "))
+                ex = s["extra"].split(", 꺼냄: ")[0].lstrip(", ")     # 꺼내는 품목은 아래 포트 설명에 적음
+                if ex:
+                    body.append(ex)
             mid = p.m["id"]
             if mid == V.WH_OUT:
-                items = sorted({ln["item"] for ln in v.lines if isinstance(ln.get("src"), tuple) and ln["src"][0] is p})
-                body.append(f"창고에서 꺼낼 품목: {', '.join(items) or '-'} (창고 입출력 라인에 붙임)")
+                body.append(f"게임에서 이 포트의 출력 품목을 설정: {R.outputs_text(v, p) or '-'} (창고 입출력 라인에 붙임)")
             elif mid == V.WH_IN:
                 body.append("받은 것을 창고로 넣음(창고 입출력 라인에 붙임)")
             elif mid in V.CORES:
                 body.append("원래 있는 코어(뺄 수 없음). 입력 포트로 받은 것은 창고로, 출력 포트는 창고에서 꺼냄")
+                for k, nm, d in R.port_outputs(v, p):
+                    body.append(f"출력 포트 {nm}(칸 {tuple(p.ports[k]['out_cell'])} 쪽) 품목 설정: "
+                                + ", ".join(f"{it} {V.fmt(f)} PPM" for it, f in d.items()))
             elif mid == V.STASH:
                 body.append("전력이 연결되면 받은 것을 창고로 원격 전송(창고에서 받지는 못함). 생산품 1종에 저장함 1개")
             elif mid in V.CONDUIT_IN | V.CONDUIT_OUT:
@@ -86,7 +90,10 @@ def steps(v: V.Validator) -> list[dict]:
                     body.append("정수 노드와 잇는 암관(부지 안)")
                 elif link:
                     body.append(f"암관 link '{link}': 같은 link의 {'출구' if mid in V.CONDUIT_IN else '입구'}로 유체가 건너감")
-            out.append({"k": f"m:{p.uid}", "kind": "설비", "title": f"{s['what']} {p.uid}", "body": body})
+            title = f"{s['what']} {p.uid}"
+            if mid == V.WH_OUT and R.port_outputs(v, p):    # 목록에서 바로 보이게 꺼내는 품목을 제목에
+                title += " — " + "·".join(it for _, _, d in R.port_outputs(v, p) for it in d)
+            out.append({"k": f"m:{p.uid}", "kind": "설비", "title": title, "body": body})
     # 어느 줄에도 안 나온 브릿지
     for c, p in bridges.items():
         if c not in seen_bridge:

@@ -3,7 +3,7 @@
 검증기(validate.py)의 결과를 그대로 쓴다. 검증을 통과하지 못한 배치도 그릴 수는 있지만
 SVG 제목과 좌표표 맨 위에 '검증 실패'를 표시한다.
 
-그림(2026-12-19 개편, 재희 님 요청 "더 예쁘고 가독성 좋게"):
+그림:
 - 설비: 분류(기초 생산·고급 제조·자원·전력·창고·물류)별 색 상자, uid와 이름. 1칸 물류 설비는 글자 기호.
 - 포트: 설비 가장자리의 삼각형. 입력(초록)은 안쪽, 출력(빨강)은 바깥을 가리킨다. 파이프 포트는 파란 테두리.
   연결되지 않은 포트는 흐리게.
@@ -164,6 +164,30 @@ def _port_mark(port, used: bool) -> str:
     op = "1" if used else "0.4"
     return (f'<polygon points="{_poly(pts)}" fill="{col}" stroke="{ring}" stroke-width="{1.6 if port["lane"] == "pipe" else 1}" '
             f'stroke-linejoin="round" opacity="{op}"/>')
+
+
+def _out_badge(port, items: dict, max_px: float) -> str:
+    """코어 출력 포트 바로 안쪽에 꺼내는 품목·양 딱지(품목 색 테두리). 서·동 면은 가로, 북·남 면은 세로로 쓴다."""
+    ex, ey = _edge(port)
+    dx, dy = V.DIRS[port["face"]]
+    txt, sz = _label(" · ".join(f"{it} {V.fmt(f)}" for it, f in items.items()), max_px - 8, (9, 8, 7))
+    col = item_color(next(iter(items)))
+    w, h = min(max_px, len(txt) * sz * 0.95 + 8), sz + 5
+    ix, iy = ex - dx * 8, ey - dy * 8                    # 포트 삼각형 안쪽에서 시작
+    if dx:          # 서·동: 가로 딱지, 면에서 안쪽으로 뻗음
+        x = ix - w if dx > 0 else ix
+        rect = (x, iy - h / 2, w, h)
+        tf = ""
+    else:           # 북·남: 세로 딱지
+        y = iy - w if dy > 0 else iy
+        rect = (ix - h / 2, y, h, w)
+        tf = f' transform="rotate(90 {_f(ix)} {_f(y + w / 2)})"'
+    rx, ry, rw, rh = rect
+    cx, cy = rx + rw / 2, ry + rh / 2
+    t_x, t_y = (cx, cy + sz / 2 - 1) if dx else (ix, y + w / 2 + sz / 2 - 1)
+    return (f'<rect class="lbl" x="{_f(rx)}" y="{_f(ry)}" width="{_f(rw)}" height="{_f(rh)}" rx="3" fill="#fff" '
+            f'fill-opacity=".92" stroke="{col}" stroke-width="1.5"/>'
+            f'<text class="lbl" x="{_f(t_x)}" y="{_f(t_y)}" text-anchor="middle" font-size="{sz}" fill="#222"{tf}>{esc(txt)}</text>')
 
 
 def _info_attr(lines) -> str:
@@ -332,7 +356,7 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
         tag = ""
         if mid in V.CONDUIT_IN | V.CONDUIT_OUT:
             if id(p) in natural:
-                # 칸이 좁아 둘째 줄에 "자연채취 품목", 셋째 줄에 나와야 하는 PPM(재희 님 2026-12-19)
+                # 칸이 좁아 둘째 줄에 "자연채취 품목", 셋째 줄에 나와야 하는 PPM
                 flow = getattr(v, "flow", {})
                 outs = v.by_src.get(p.uid, [])
                 if outs:
@@ -348,6 +372,14 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
             elif link:
                 tag = f"→ {link}" if mid in V.CONDUIT_IN else f"{link} →"
                 info.append(f"암관 link '{link}': 같은 link의 {'출구' if mid in V.CONDUIT_IN else '입구'}와 이어짐")
+        outs_here = port_outputs(v, p) if mid == V.WH_OUT or mid in V.CORES else []
+        if mid == V.WH_OUT:
+            info.append("창고에서 꺼내는 품목: " + (outputs_text(v, p) or "줄 없음"))
+            if outs_here:       # 테두리를 꺼내는 품목 색(줄 색과 같음)으로
+                stroke = item_color(next(iter(outs_here[0][2])))
+        elif outs_here:
+            info.append("출력 포트(창고에서 꺼냄):")
+            info += [f"  {nm} → " + ", ".join(f"{it} {V.fmt(f)} PPM" for it, f in d.items()) for k, nm, d in outs_here]
         for k in ("mode", "gas", "rate"):
             if p.spec.get(k) is not None and mid not in V.CONDUIT_IN | V.CONDUIT_OUT:
                 info.append(f"{ {'mode': '모드', 'gas': '기체', 'rate': '통과 속도'}[k]} {p.spec[k]}")
@@ -365,6 +397,9 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
             out.append(f'<text class="lbl" x="{_f(x0 + pw / 2)}" y="{_f(y0 + ph / 2 + 4)}" text-anchor="middle" '
                        f'font-weight="bold" font-size="11" fill="{stroke}">{esc(sym)}</text>')
         elif min(p.w, p.h) == 1:
+            if mid == V.WH_OUT and outs_here:      # 창고 출력 포트: 설비 이름 대신 꺼내는 품목
+                nm = "·".join(it + (f" {V.fmt(f)}" if abs(f - 30) > 1e-9 else "")   # 벨트 최대 30이 아니면 양도 적음
+                              for _, _, d in outs_here for it, f in d.items())
             txt, sz = _label(nm, max(pw, ph) - 6, (9, 8, 7))
             if p.h > p.w:
                 out.append(f'<text class="lbl" x="{_f(x0 + pw / 2 + 3)}" y="{_f(y0 + ph / 2)}" text-anchor="middle" font-size="{sz}" '
@@ -386,6 +421,9 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
                 out.append(f'<text class="lbl" x="{_f(x0 + 4)}" y="{_f(y0 + 36)}" fill="#666" font-size="{sz}">{esc(txt)}</text>')
         for k, port in enumerate(p.ports):
             out.append(_port_mark(port, (p.uid, k) in used))
+        if mid in V.CORES:
+            for k, _, d in outs_here:
+                out.append(_out_badge(p.ports[k], d, p.w * CELL / 2 - 12))
         out.append("</g>")
     # 벨트·파이프
     for ln in v.lines:
@@ -448,8 +486,41 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
     return "\n".join(out) + "\n"
 
 
+FACE_KO = {"N": "북", "E": "동", "S": "남", "W": "서"}
+
+
+def port_name(p, k) -> str:
+    """포트 이름: 면 + 그 면에서 몇 번째(북·남은 서→동, 서·동은 북→남 순서). 예: 서쪽 2번."""
+    port = p.ports[k]
+    same = [q for q in p.ports if q["face"] == port["face"]]
+    axis = 0 if port["face"] in ("N", "S") else 1
+    same.sort(key=lambda q: q["cell"][axis])
+    return f"{FACE_KO[port['face']]}쪽 {same.index(port) + 1}번"
+
+
+def port_outputs(v: V.Validator, p) -> list:
+    """창고 출력 포트·코어의 출력 포트마다 꺼내는 품목과 양: [(k, 포트 이름, {품목: PPM})], 줄이 이어진 포트만."""
+    flow = getattr(v, "flow", {})
+    by: dict = {}
+    for ln in v.lines:
+        src = ln.get("src")
+        if isinstance(src, tuple) and src[0] is p and p.ports[src[1]]["dir"] == "output":
+            d = by.setdefault(src[1], {})
+            d[ln["item"] or "?"] = d.get(ln["item"] or "?", 0.0) + flow.get(ln["id"], 0.0)
+    return [(k, port_name(p, k), d) for k, d in sorted(by.items())]
+
+
+def outputs_text(v: V.Validator, p) -> str:
+    """'서쪽 1번 → 품목 30 PPM; …' (창고 출력 포트는 포트가 하나라 이름을 뺀다)"""
+    parts = []
+    for k, nm, d in port_outputs(v, p):
+        items = ", ".join(f"{it} {V.fmt(f)} PPM" for it, f in d.items())
+        parts.append(items if p.m["id"] == V.WH_OUT else f"{nm} → {items}")
+    return "; ".join(parts)
+
+
 def natural_ppm(v: V.Validator, p) -> str:
-    """자연채취 출구에서 나와야 하는 양(재희 님 2026-12-19 "몇 ppm이 나와야 하는지 기재"): 품목별 나가는 줄 유량 합."""
+    """자연채취 출구에서 나와야 하는 양: 품목별 나가는 줄 유량 합."""
     flow = getattr(v, "flow", {})
     by: dict = {}
     for ln in v.by_src.get(p.uid, []):
@@ -486,6 +557,10 @@ def build_order(v: V.Validator) -> list[dict]:
         extra += f", 통과 속도 {p.spec['rate']} PPM" if p.spec.get("rate") else ""
         if p in getattr(v, "natural_out", []):
             extra += ", 자연채취:" + (natural_ppm(v, p) or " 줄 없음")
+        if p.m["id"] == V.WH_OUT or p.m["id"] in V.CORES:
+            txt = outputs_text(v, p)
+            if txt:
+                extra += ", 꺼냄: " + txt
         order.append({"what": display_name(p), "uid": p.uid, "at": (p.x, p.y),
                       "rot": p.rot, "recipe": rec, "extra": extra})
     lines = sorted((ln for ln in v.lines if ln.get("path")),

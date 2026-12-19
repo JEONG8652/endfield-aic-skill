@@ -45,10 +45,10 @@ REGION_TAG = {"무릉": "武陵"}
 SPLITTERS = {"log_splitter", "pipe_splitter"}
 CONVERGERS = {"log_converger", "pipe_converger"}
 BRIDGES = {"log_connector", "pipe_connector"}
-# 파이프가 위로 지나갈 수 있는 벨트 물류 설비(분배기·합류기·브릿지·컨트롤 포트). 재희 님 확인 2026-12-18: "벨트 칸 전부 됨"
+# 파이프가 위로 지나갈 수 있는 벨트 물류 설비(분배기·합류기·브릿지·컨트롤 포트): 벨트 칸 전부 됨
 PIPE_OVER = {"log_splitter", "log_converger", "log_connector", "log_admission"}
 ADMISSIONS = {"log_admission", "pipe_admission"}
-# 벨트는 거점 부지 밖(테두리 포함)으로 절대 못 나가고, 벨트용 설비도 부지 안에만(재희 님 2026-12-19 "벨트 설비도 안에만").
+# 벨트는 거점 부지 밖(테두리 포함)으로 절대 못 나가고, 벨트용 설비도 부지 안에만.
 # 파이프는 테두리까지 나갈 수 있다.
 # 기체 수집 지점 1곳의 PPM(docs/05_muleung_gas_veins.md: 고농도 20, 저농도 = 50%)
 GAS_HIGH_PPM, GAS_LOW_PPM = 20.0, 10.0
@@ -66,7 +66,7 @@ def gas_supply(f: float, high: int, low: int):
 
 
 BELT_INNER_ONLY = {"log_splitter", "log_converger", "log_connector", "log_admission"}
-# 파이프 컨트롤 포트는 다리가 없어 그 밑으로 벨트가 지날 수 있다(재희 님 2026-12-19)
+# 파이프 컨트롤 포트는 다리가 없어 그 밑으로 벨트가 지날 수 있다
 BELT_UNDER = {"pipe_admission"}
 LOGISTIC_NODES = SPLITTERS | CONVERGERS | ADMISSIONS
 SPAWNERS = {"magic_spawner_1", "magic_spawner_2"}
@@ -78,34 +78,34 @@ DISPERSER_GAS = {"비활성 기체": "stable", "산성 기체": "acid"}
 ENV_KO = {"stable": "안정", "acid": "산성", "ming": "명", "hui": "회", "heng": "형"}
 MAX_COUNT = {"천화로": 16}
 MAX_COUNT_ID: dict = {}
-# 정수 노드: 무릉성 바깥에 고정된 시설(재희 님 확인 2026-12-18). 부지 공간을 차지하지 않고 암관 입출구로 잇는다.
+# 정수 노드: 무릉성 바깥에 고정된 시설. 부지 공간을 차지하지 않고 암관 입출구로 잇는다.
 # layout 에는 노드를 놓지 않고, 암관 입구/출구에 "link": "정수 노드"를 적는다.
 CONDUIT_IN = {"udpipe_loader_1", "udpipe_loader_2"}
 CONDUIT_OUT = {"udpipe_unloader_1", "udpipe_unloader_2"}
 NODE_LINK = "정수 노드"
-# 자연채취(재희 님 2026-12-19): 기체 수집기 등으로 모은 자원은 바깥에서 암관으로 들여온다. 바깥 입구는 놓지 않고
+# 자연채취: 기체 수집기 등으로 모은 자원은 바깥에서 암관으로 들여온다. 바깥 입구는 놓지 않고
 # 거점 안 암관 출구만 둔다(link 없음 또는 "자연채취"). 거점 안에서 서로 잇는 암관만 입구·출구 짝이 필요하다.
 NATURAL_LINK = "자연채취"
 NODE_IN_ITEM, NODE_OUT_ITEM, NODE_RATIO = "오염수", "양정 폐액", 30.0
-# 아래 상한은 노드의 포트 수(입력 3, 출력 1, 파이프 120)에서 옮긴 제안값(재희 님 확인 전)
-# 재희 님 구성(다중 암관 입구 1 = 포트 2, 암관 입구 1 = 포트 1, 암관 출구 1 = 포트 1)과 같음. 확인 2026-12-18
+# 아래 상한은 노드의 포트 수(입력 3, 출력 1, 파이프 120)에서 옮긴 제안값(미확인)
+# 게임 구성(다중 암관 입구 1 = 포트 2, 암관 입구 1 = 포트 1, 암관 출구 1 = 포트 1)과 같음
 NODE_MAX_IN_PORTS, NODE_MAX_OUT_PORTS, NODE_MAX_IN_PPM = 3, 1, 360.0
-NODE_BASE = "wuling_protocol_core"   # 정수 노드는 무릉성에서만 잇는다(재희 님 2026-12-18)
+NODE_BASE = "wuling_protocol_core"   # 정수 노드는 무릉성에서만 잇는다
 # 거점 테두리에 놓을 수 있는 설비: machines.json region_tags 의 OuterRingAllowed(IP 표시).
-# 재희 님 확인 2026-12-18: 양수기·암관·기체 수집기·오염수 처리기·저장 탱크·분류기·합류기·파이프 컨트롤 포트.
-# 암관도 테두리에 놓을 수 있으나 점수 50(재희 님 2026-12-19). 양수기·기체 수집기는 부지 안 금지(INNER_BAN_TAG)
+# 게임 확인: 양수기·암관·기체 수집기·오염수 처리기·저장 탱크·분류기·합류기·파이프 컨트롤 포트.
+# 암관도 테두리에 놓을 수 있으나 점수 50. 양수기·기체 수집기는 부지 안 금지(INNER_BAN_TAG)
 RING_TAG = "OuterRingAllowed"
 # 부지 안에 놓을 수 없는 설비(IP region_tags). 양수기·산성 양수기·기체 수집기·정수 노드.
-# 재희 님 확인 2026-12-19: "어차피 못놓고 놓을 이유도 전혀 없어"
+# 게임에서도 부지 안에 놓을 수 없음
 INNER_BAN_TAG = "InnerRingNotAllowed"
-# 창고·코어(재희 님 확인 2026-12-18). 같은 지역(무릉 / 4번 협곡)의 모든 거점이 창고 하나를 공유한다.
+# 창고·코어. 같은 지역(무릉 / 4번 협곡)의 모든 거점이 창고 하나를 공유한다.
 CORE_MAIN, CORE_SUB = "sp_hub_1", "sp_sub_hub_1"     # 프로토콜 코어 / 서브 코어(9×9, 거점마다 1개, 뺄 수 없음)
 CORES = {CORE_MAIN, CORE_SUB}
 STASH = "storager_1"          # 프로토콜 저장함: 전력이 연결되면 받은 것을 창고로 원격 전송(창고에서 받지는 못함)
 WH_IN, WH_OUT = "loader_1", "unloader_1"            # 창고 입력 포트(창고로 넣음) / 창고 출력 포트(창고에서 꺼냄)
 BUS_SEG, BUS_SRC = "log_hongs_bus", "log_hongs_bus_source"   # 창고 입출력 라인 기초 장치 / 핵심 장치
 WAREHOUSE_DEVICES = CORES | {STASH, WH_IN, WH_OUT, BUS_SEG, BUS_SRC}
-# 파이프는 창고 포트·라인 장치 위를 지날 수 있다(IP allowPipeOverlap, 재희 님 확인 2026-12-18)
+# 파이프는 창고 포트·라인 장치 위를 지날 수 있다(IP allowPipeOverlap)
 PIPE_OVER |= {WH_IN, WH_OUT, BUS_SEG, BUS_SRC}
 
 
@@ -257,7 +257,7 @@ class Validator:
         self._environments()
         self._region()
         self._score()
-        from . import feedback as FB    # 고칠 곳 목록·층 비교(재희 님 2026-12-19 1단계)
+        from . import feedback as FB    # 고칠 곳 목록·층 비교
         self.report["score"]["tiers"] = FB.tiers(self.report["score"])
         self.report["feedback"] = FB.build(self)
         errors = [i for i in self.issues if i.level == "error"]
@@ -331,8 +331,8 @@ class Validator:
         lb = self.line_bounds
         self.straddle = []
         for p in self.placed.values():
-            # 테두리용 설비는 부득이할 때만 테두리에(점수 감점: 설비 30, 암관 50 — 재희 님 2026-12-19)
-            # 정수 노드에 잇는 암관은 부지 안에만(재희 님 2026-12-18 "안에 놔" = 부지 안, 2026-12-19 확인)
+            # 테두리용 설비는 부득이할 때만 테두리에(점수 감점: 설비 30, 암관 50)
+            # 정수 노드에 잇는 암관은 부지 안에만
             in_ring_ok = bool(ring and RING_TAG in (p.m.get("region_tags") or [])
                               and p.m["id"] not in BELT_INNER_ONLY
                               and not (p.m["id"] in CONDUIT_IN | CONDUIT_OUT and p.spec.get("link") == NODE_LINK))
@@ -344,7 +344,7 @@ class Validator:
             if in_ring_ok and W is not None:
                 inside = sum(1 for c in p.cells if 0 <= c[0] < W and 0 <= c[1] < H)
                 if 0 < inside < len(p.cells):
-                    # 부지와 테두리에 걸친 배치는 웬만하면 피한다(재희 님 2026-12-18). 금지는 아니고 경고 + 점수 감점
+                    # 부지와 테두리에 걸친 배치는 웬만하면 피한다. 금지는 아니고 경고 + 점수 감점
                     self.straddle.append(p.uid)
                     self.warn("부지 경계 걸침", f"{self._name(p)}가 부지 안과 테두리에 걸쳐 있습니다({self._rect(p)})", p.uid,
                               sorted(p.cells), "웬만하면 부지 안이나 테두리 한쪽에 다 들어가게 옮기세요")
@@ -420,7 +420,7 @@ class Validator:
                         self.err("브릿지 종류", f"{lid}({lane})가 {self._name(holder)}를 지납니다", lid)
                     lane_occ.setdefault(c, []).append((line, path.index(c)))
         for c, all_users in lane_occ.items():
-            # 벨트와 파이프는 같은 칸에 겹칠 수 있다(재희 님 확인 2026-12-18). 같은 종류끼리만 교차 규칙을 본다.
+            # 벨트와 파이프는 같은 칸에 겹칠 수 있다. 같은 종류끼리만 교차 규칙을 본다.
             for lane in ("belt", "pipe"):
                 users = [u for u in all_users if u[0]["lane"] == lane]
                 if len(users) >= 2:
@@ -1006,7 +1006,7 @@ class Validator:
 
     def _split_share(self, p, ln, inflow) -> float:
         """분류기 분배: 똑같이 나누되, 컨트롤 포트 속도에 막힌 줄의 남는 몫은 나머지 줄로 간다(물 채우기).
-        재희 님 2026-12-19 예: 자연채취 120 → 분류기·속도 조절로 60·54·6."""
+        예: 자연채취 120 → 분류기·속도 조절로 60·54·6."""
         outs = self.by_src.get(p.uid, [])
         if not outs:
             return 0.0
@@ -1158,7 +1158,7 @@ class Validator:
                 continue
             demand += pw * (1.0 if p.spec.get("always_on", True) else self.util.get(p.uid, 1.0))
             if self._in_ring(p):
-                # 테두리(부지 밖) 설비는 전력 범위를 엄격히 보지 않는다(재희 님 2026-12-18). 소비 전력만 수지에 넣는다
+                # 테두리(부지 밖) 설비는 전력 범위를 엄격히 보지 않는다. 소비 전력만 수지에 넣는다
                 ring_unchecked.append(p.uid)
                 continue
             if not p.cells & covered:
@@ -1223,9 +1223,9 @@ class Validator:
         self._natural_excess()
 
     def _natural_excess(self):
-        """자연채취 출구는 최소로(재희 님 2026-12-19).
+        """자연채취 출구는 최소로.
         기체: 필요 출구 = ⌈합계 ÷ 120⌉(출구 한 개는 파이프 120까지). 거점 채취 지점 수(data/bases.json natural_gas:
-        고농도 high × 20 + 저농도 low × 10, 어떻게 합칠지는 재희 님이 정함)가 있으면 합계 ≤ 지점 합, 출구 수 ≤ 지점 수가
+        고농도 high × 20 + 저농도 low × 10, 어떻게 합칠지는 사용자가 정함)가 있으면 합계 ≤ 지점 합, 출구 수 ≤ 지점 수가
         아니면 오류. 출구가 흘리려는 양 = 그 양 이상으로 지점을 모은 가장 작은 합(컨트롤 포트 검사에 씀).
         액체: 30 배수로 깔끔하게 쓰도록 ⌈합계 ÷ 120⌉과 ⌈받는 설비 수 ÷ 4⌉ 중 큰 값까지."""
         flow = getattr(self, "flow", {})
@@ -1281,7 +1281,7 @@ class Validator:
         self._limit_check(out_max)
 
     def _limit_check(self, out_max: dict):
-        """파이프·벨트는 기본적으로 최대 유량으로 흘리려 한다(재희 님 2026-12-19). 자연채취 출구가 제 최대(그 양 이상으로 모은
+        """파이프·벨트는 기본적으로 최대 유량으로 흘리려 한다. 자연채취 출구가 제 최대(그 양 이상으로 모은
         채취 지점 합, 없으면 120)보다 적게 흘려야 하면, 출구에서 받는 설비로 가는 모든 길이 컨트롤 포트(통과 속도)를 거쳐야 한다."""
         flow = getattr(self, "flow", {})
 
@@ -1296,7 +1296,7 @@ class Validator:
                 return [x for y in self.by_src.get(q.uid, []) for x in open_paths(y, depth + 1)]
             return [ln["id"]]
 
-        # 창고 출력 포트·코어 출력도 벨트 최대(30)로 흘리려 한다(재희 님 2026-12-19 "창고도 필수로")
+        # 창고 출력 포트·코어 출력도 벨트 최대(30)로 흘리려 한다
         for p in self.placed.values():
             if p.m["id"] not in {WH_OUT} | CORES:
                 continue
@@ -1328,7 +1328,7 @@ class Validator:
                      "target_shortfall_ppm": 100.0}
 
     def _zone_waste(self) -> int:
-        """명회로 영역 낭비 칸(재희 님 2026-12-19 "칸단위로 진행"): 영역(5×5, 겹쳐 쌓은 것은 하나)마다
+        """명회로 영역 낭비 칸: 영역(5×5, 겹쳐 쌓은 것은 하나)마다
         변환 대상 품목을 실은 벨트가 지나지 않는 칸 수. 다른 설비·파이프가 차지한 칸도 낭비로 센다."""
         waste = 0
         for z in getattr(self, "zones", []):

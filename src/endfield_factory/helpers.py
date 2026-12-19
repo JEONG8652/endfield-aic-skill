@@ -363,7 +363,7 @@ def _area(layout, v):
 
 def split(layout: dict, src: str, targets: list[str], item: str | None = None, total: float | None = None) -> dict:
     """src 출력 포트('uid:k')의 흐름을 targets('uid:k=PPM', 나머지를 받을 곳 하나는 'uid:k')로 나눈다.
-    분류기 사슬과 컨트롤 포트를 놓고 배선한다(재희 님 2026-12-19 예: 자연채취 120 → 6 · 54 · 나머지 60).
+    분류기 사슬과 컨트롤 포트를 놓고 배선한다(예: 자연채취 120 → 6 · 54 · 나머지 60).
     src 에서 나가던 줄과 targets 로 들어오던 줄은 지우고 다시 깐다. 몫을 모두 적으면(나머지 없음) 마지막 갈래도 컨트롤 포트."""
     from . import layout as L
     v = _validator(layout)

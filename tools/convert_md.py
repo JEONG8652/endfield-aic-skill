@@ -37,7 +37,7 @@ REPORT = ROOT / "docs" / "convert_report.md"
 
 SCHEMA_VERSION = 1
 
-# 역방향 레시피를 자동 생성하는 설비(2026-12-18 재희 님 확인: 전환기는 모두 역방향 가능, 시간 동일).
+# 역방향 레시피를 자동 생성하는 설비(전환기는 모두 역방향 가능, 시간 동일).
 REVERSIBLE_MACHINES = ("액체-기체 전환기", "고체-기체 전환기")
 
 # md 섹션 제목 → kind
@@ -449,7 +449,7 @@ def convert(recipe_text: str, limit_text: str):
     summary["derived"] = len(derived)
     records = records + derived
     regions = convert_limits(limit_text, issues)
-    # 액체류는 채취 상한 없음(원본 '지역 상한 미기재', 2026-12-18 확인). 양수기 채취 대상 액체를 지역별로 표시한다.
+    # 액체류는 채취 상한 없음(원본 '지역 상한 미기재'). 양수기 채취 대상 액체를 지역별로 표시한다.
     for r in records:
         if r["kind"] == "extract" and "양수기" in r["machine"] and r["region"] in regions:
             lst = regions[r["region"]].setdefault("unlimited", [])

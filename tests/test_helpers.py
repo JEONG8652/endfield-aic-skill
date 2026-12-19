@@ -121,7 +121,7 @@ class TestBase(unittest.TestCase):
         L.pop("area")
         L["base"] = base
         L.update(kw)
-        if base in self.CORE:   # 코어는 뺄 수 없다(재희 님 2026-12-18)
+        if base in self.CORE:   # 코어는 뺄 수 없다
             mid, xy = self.CORE[base]
             L["machines"].append({"uid": "코어", "id": mid, "x": xy, "y": xy})
         return L
@@ -181,7 +181,7 @@ class TestBase(unittest.TestCase):
         x = next(x for x in range(1, 39) if x not in used)
         bad["belts"].append({"id": "t", "item": "페리움 광석", "path": [[x, 0], [x, -1]]})
         self.assertIn("벨트 부지 밖", self.codes(bad))
-        # 벨트는 테두리로도 못 나감(재희 님 2026-12-19, 파이프만 가능)
+        # 벨트는 테두리로도 못 나감(파이프만 가능)
         ring = copy.deepcopy(L)
         ring["belts"].append({"id": "r", "item": "페리움 광석", "path": [[30, 40], [30, 41]]})
         cs = self.codes(ring)
@@ -211,7 +211,7 @@ class TestBase(unittest.TestCase):
         bad = copy.deepcopy(W)
         bad["machines"] += [{"uid": f"핵심{k}", "id": "log_hongs_bus_source", "x": 4 * k, "y": 60} for k in range(2, 4)]
         self.assertIn("대수 상한", self.codes(bad))
-        # 무릉 테두리는 10칸(파이프만. 벨트는 테두리로 못 나감, 재희 님 2026-12-19)
+        # 무릉 테두리는 10칸(파이프만. 벨트는 테두리로 못 나감)
         W["pipes"] = [{"id": "x", "item": "청정수", "path": [[x, -10] for x in range(3)]}]
         self.assertNotIn("영역 밖", self.codes(W))
         W["pipes"][0]["path"] = [[x, -11] for x in range(3)]
@@ -231,7 +231,7 @@ if __name__ == "__main__":
 
 
 class TestSplitInsert(unittest.TestCase):
-    """분배 도우미(split)와 컨트롤 포트 끼우기(insert) — 재희 님 2026-12-19 "셋 다 해"."""
+    """분배 도우미(split)와 컨트롤 포트 끼우기(insert)."""
 
     @classmethod
     def setUpClass(cls):
