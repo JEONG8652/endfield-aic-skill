@@ -18,7 +18,7 @@ import traceback
 from pathlib import Path
 
 SERVER_NAME = "endfield-factory"
-SERVER_VERSION = "0.7.0"
+SERVER_VERSION = "0.7.1"
 PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 _S = {"type": "string"}
