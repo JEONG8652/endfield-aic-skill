@@ -117,6 +117,25 @@ class TestRender(unittest.TestCase):
         self.assertTrue(any("출력 포트 서쪽 1번" in b for b in steps["m:코어"]["body"]))
         self.assertIn(" — ", steps[f"m:{wh[0].uid}"]["title"])
 
+    def test_guide_io_summary(self):
+        """안내서 오른쪽 패널: 전체 입력(창고·코어 출력 포트, 외부, 자연채취)과 전체 출력."""
+        from endfield_factory import guide as G
+        layout = json.loads((ROOT / "tests" / "data" / "output_ports.json").read_text(encoding="utf-8"))
+        res = V.validate_layout(layout)
+        v = res.pop("_validator")
+        io = dict(G.io_summary(v, res))
+        self.assertEqual(io["전체 입력"], "오리지늄 광물 90/분, 페리움 광석 60/분")
+        self.assertEqual(io["전체 출력"], "중용량 협곡 배터리 6/분")
+        html = G.guide_html(layout)
+        self.assertIn("<b>전체 입력</b>", html)
+        self.assertIn("<b>전체 출력</b>", html)
+        nat = {"region": "무릉", "machines": [
+            {"uid": "자", "id": "udpipe_unloader_1", "x": 0, "y": 0, "rot": 0}],
+            "belts": [], "pipes": [{"id": "a", "item": "청정수", "rate": 30, "path": [[3, 1], [4, 1]], "to": "external"}]}
+        res = V.validate_layout(nat)
+        v = res.pop("_validator")
+        self.assertIn("청정수 30/분(자연채취)", dict(G.io_summary(v, res))["전체 입력"])
+
 
 if __name__ == "__main__":
     unittest.main()
