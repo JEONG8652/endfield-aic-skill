@@ -61,6 +61,38 @@ class TestRender(unittest.TestCase):
         self.assertLess(whats.index("F1"), whats.index("P1"))  # 앞 공정부터
         self.assertIn("건설 순서", R.table(v, res))
 
+    def test_svg_lines_touch_ports_and_info(self):
+        """줄은 포트 면에서 시작·끝나고(1칸 줄도 같은 모양), 설비·줄에 누르면 볼 정보가 붙는다."""
+        layout = json.loads((ROOT / "examples/canyon_demo_ok.json").read_text(encoding="utf-8"))
+        res = V.validate_layout(layout)
+        v = res.pop("_validator")
+        s = R.svg(v, res, layout["name"])
+        self.assertNotIn("<circle", s)
+        self.assertIn('data-info="', s)
+        self.assertIn("<script>", s)
+        import xml.dom.minidom
+        xml.dom.minidom.parseString(s.encode("utf-8"))
+        for ln in v.lines:
+            if isinstance(ln.get("src"), tuple) and isinstance(ln.get("dst"), tuple):
+                pts = R._line_points(ln)
+                self.assertEqual(pts[0], R._edge(ln["src"][0].ports[ln["src"][1]]))
+                self.assertEqual(pts[-1], R._edge(ln["dst"][0].ports[ln["dst"][1]]))
+
+    def test_svg_conduit_labels(self):
+        layout = {"region": "무릉", "machines": [
+            {"uid": "입", "id": "udpipe_loader_1", "x": 10, "y": 0, "rot": 0, "link": "청정수1"},
+            {"uid": "출", "id": "udpipe_unloader_1", "x": 0, "y": 6, "rot": 0, "link": "청정수1"},
+            {"uid": "자", "id": "udpipe_unloader_1", "x": 0, "y": 0, "rot": 0}],
+            "belts": [], "pipes": [
+            {"id": "a", "item": "청정수", "rate": 30, "path": [[3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [9, 1]]},
+            {"id": "b", "item": "청정수", "path": [[3, 7]], "to": "external"}]}
+        res = V.validate_layout(layout)
+        v = res.pop("_validator")
+        s = R.svg(v, res, "암관")
+        self.assertIn("암관 청정수1", s)       # 짝 점선 라벨
+        self.assertIn("자연채취", s)
+        self.assertIn("암관 입구", s)
+
 
 if __name__ == "__main__":
     unittest.main()

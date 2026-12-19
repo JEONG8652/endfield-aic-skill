@@ -97,6 +97,16 @@ class LayoutTest(unittest.TestCase):
                 self.assertIn("log_hongs_bus_source", ids)
             self.assertTrue(res["report"]["warehouse"]["in_ppm"])
 
+    def test_base_natural_outlet(self):
+        """무릉 거점 초안: 자연채취(청정수·기체) 외부 파이프는 부지 안 짝 없는 암관 출구로 바뀐다."""
+        for name in ("muleung_copper_liquid", "muleung_converter"):
+            lay, _ = L.auto_layout(dict(req(name), base="무릉성"))
+            res = validate_layout(lay)
+            self.assertTrue(res["ok"], [e["msg"] for e in res["errors"]])
+            self.assertTrue([m for m in lay["machines"] if m["id"] == "udpipe_unloader_1"])
+            self.assertFalse([ln for ln in lay["pipes"] if ln.get("from") == "external"])
+            self.assertFalse([w for w in res["warnings"] if w["code"] == "자연채취는 암관으로"])
+
     def test_deterministic(self):
         a, _ = L.auto_layout(req("canyon_battery_6"))
         b, _ = L.auto_layout(req("canyon_battery_6"))

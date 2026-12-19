@@ -149,6 +149,20 @@ class TestRules(unittest.TestCase):
         self.assertIn("환경 겹침", c)
         self.assertIn("환경 밖", c)
 
+    def test_zone_waste(self):
+        """명회로 영역 낭비(재희 님 2026-12-19 칸 단위): 변환 대상 벨트가 지나지 않는 칸 × 2."""
+        L = self.base("무릉")
+        L["machines"] = [spawner("A", 10, 0, 180, "ming")]          # 영역 (1, 0, 5, 5)
+        res = run(L)
+        self.assertEqual(res["report"]["score"]["parts"]["zone_waste"], 25)
+        L["belts"] = [{"id": "s", "item": "식양", "from": "external", "to": "external",
+                       "path": [[x, 2] for x in range(0, 7)]}]
+        self.assertEqual(run(L)["report"]["score"]["parts"]["zone_waste"], 20)
+        L["machines"].append(spawner("B", 10, 0, 180, "ming"))      # 겹쳐 쌓은 영역은 하나로
+        self.assertEqual(run(L)["report"]["score"]["parts"]["zone_waste"], 20)
+        L["belts"][0]["item"] = "카본 조각"                           # 변환 대상이 아니면 낭비
+        self.assertEqual(run(L)["report"]["score"]["parts"]["zone_waste"], 25)
+
     def test_wuling_only_machine(self):
         L = self.base("4번 협곡")
         L["machines"] = [spawner("A", 10, 0, 0, "ming")]
@@ -180,6 +194,13 @@ class TestPurifierNode(unittest.TestCase):
                 "pipes": [{"id": "in", "item": "오염수", "from": "external", "rate": rate, "path": [[8, 11], [9, 11]]},
                           {"id": "out", "item": "양정 폐액", "to": "external", "path": [[23, 11], [24, 11]]}],
                 "poles": []}
+
+    def test_node_conduit_inside(self):
+        """정수 노드 암관은 부지 안에만(재희 님 2026-12-19). 다른 암관은 테두리면 점수 50."""
+        L = self.lay(120)
+        L["machines"][1] = dict(L["machines"][1], y=-5)
+        L["pipes"][0] = dict(L["pipes"][0], path=[[8, -4], [9, -4]])
+        self.assertIn("영역 밖", codes(run(L)))
 
     def test_ok_and_flow(self):
         res = run(self.lay(120))
@@ -226,12 +247,18 @@ class TestPurifierNode(unittest.TestCase):
         # 테두리 설비는 전력 범위를 보지 않음(소비 전력은 수지에 포함)
         L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": -8}])
         res = run(L)
+        self.assertEqual(res["report"]["score"]["parts"]["ring"], 1)   # 부득이할 때만 밖에: 감점 30
         self.assertNotIn("전력 미연결", codes(res))
         self.assertEqual(res["report"]["power"]["ring_unchecked"], ["A"])
-        L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": 30}])
+        L = dict(base, machines=[{"uid": "A", "id": "liquid_cleaner_1", "x": 2, "y": 30}])
         self.assertIn("전력 미연결", codes(run(L)))
+        # 양수기·산성 양수기·기체 수집기는 부지 안 금지(IP InnerRingNotAllowed, 재희 님 2026-12-19)
+        for mid in ("water_pump_1", "water_pump_acid_2", "gas_pump_1"):
+            for y in (30, -1):
+                L = dict(base, machines=[{"uid": "A", "id": mid, "x": 2, "y": y}])
+                self.assertIn("부지 안 금지", codes(run(L)), (mid, y))
         # 부지 경계에 걸친 설비: 경고 + 감점, 전력은 엄격히 검사
-        L = dict(base, machines=[{"uid": "A", "id": "water_pump_1", "x": 2, "y": -1}])
+        L = dict(base, machines=[{"uid": "A", "id": "liquid_cleaner_1", "x": 2, "y": -1}])
         res = run(L)
         self.assertIn("부지 경계 걸침", {w["code"] for w in res["warnings"]})
         self.assertIn("전력 미연결", codes(res))
@@ -239,11 +266,11 @@ class TestPurifierNode(unittest.TestCase):
 
     def test_in_base_conduit_pair(self):
         L = {"region": "무릉", "base": "무릉성",
-             "machines": [{"uid": "I", "id": "udpipe_loader_1", "x": 10, "y": -5, "link": "청정수1"},   # 테두리 OK
+             "machines": [{"uid": "I", "id": "udpipe_loader_1", "x": 10, "y": 5, "link": "청정수1"},
                           {"uid": "O", "id": "udpipe_unloader_2", "x": 60, "y": 10, "link": "청정수1"},
                           {"uid": "코어", "id": "sp_hub_1", "x": 70, "y": 70}],
              "belts": [],
-             "pipes": [{"id": "a", "item": "청정수", "from": "external", "rate": 100, "path": [[8, -4], [9, -4]]},
+             "pipes": [{"id": "a", "item": "청정수", "from": "external", "rate": 100, "path": [[8, 6], [9, 6]]},
                        {"id": "b", "item": "청정수", "to": "external", "path": [[63, 11], [64, 11]]},
                        {"id": "c", "item": "청정수", "to": "external", "path": [[63, 13], [64, 13]]}],
              "poles": []}
@@ -253,7 +280,7 @@ class TestPurifierNode(unittest.TestCase):
         self.assertAlmostEqual(rows["b"], 50)
         self.assertAlmostEqual(rows["c"], 50)
         over = dict(L, pipes=[dict(L["pipes"][0], rate=120),
-                              {"id": "d", "item": "청정수", "from": "external", "rate": 60, "path": [[8, -2], [9, -2]]}] + L["pipes"][1:])
+                              {"id": "d", "item": "청정수", "from": "external", "rate": 60, "path": [[8, 8], [9, 8]]}] + L["pipes"][1:])
         over["machines"] = [dict(L["machines"][0], id="udpipe_loader_2"), L["machines"][1], L["machines"][2]]
         self.assertNotIn("암관 처리량", codes(run(over)))      # 입구 2·출구 2 → 240
         over["machines"] = [dict(L["machines"][0], id="udpipe_loader_2"), dict(L["machines"][1], id="udpipe_unloader_1"),
@@ -264,6 +291,39 @@ class TestPurifierNode(unittest.TestCase):
         self.assertIn("암관 짝 없음", codes(run(bad)))
         nolink = dict(L, machines=[{**L["machines"][0], "link": None}, L["machines"][1]])
         self.assertIn("암관 짝 없음", codes(run(nolink)))
+        # 테두리 암관도 가능하지만 설비당 점수 50(재희 님 2026-12-19)
+        ring = dict(L, machines=[{**L["machines"][0], "y": -5}] + L["machines"][1:],
+                    pipes=[dict(L["pipes"][0], path=[[8, -4], [9, -4]])] + L["pipes"][1:])
+        res = run(ring)
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual(res["report"]["score"]["parts"]["ring_conduit"], 1)
+        self.assertEqual(res["report"]["score"]["parts"]["ring"], 0)
+
+    def test_natural_outlet(self):
+        """자연채취: 바깥 입구 없이 부지 안 암관 출구만(link 없음). 지역 채취 상한에 들어감."""
+        L = {"region": "무릉", "base": "무릉성",
+             "machines": [{"uid": "O", "id": "udpipe_unloader_1", "x": 10, "y": 10},
+                          {"uid": "코어", "id": "sp_hub_1", "x": 70, "y": 70}],
+             "belts": [], "poles": [],
+             "pipes": [{"id": "g", "item": "식양 기체", "rate": 60, "to": "external", "path": [[13, 11], [14, 11]]}]}
+        res = run(L)
+        self.assertTrue(res["ok"], res["errors"])
+        ext = {r["item"]: r["ppm"] for r in res["report"]["extraction"]}
+        self.assertAlmostEqual(ext["식양 기체"], 60)
+        bad = dict(L, machines=L["machines"] + [{"uid": f"O{k}", "id": "udpipe_unloader_1", "x": 10, "y": 10 + 5 * k} for k in (1, 2)],
+                   pipes=[{"id": f"g{k}", "item": "식양 기체", "rate": 120, "to": "external",
+                           "path": [[13, 11 + 5 * k], [14, 11 + 5 * k]]} for k in range(3)])
+        self.assertIn("채취 상한", codes(run(bad)))     # 360 > 340
+        bad = dict(L, pipes=[dict(L["pipes"][0], item="청정수", rate=60), ])
+        self.assertTrue(run(bad)["ok"])               # 청정수도 자연채취
+        bad = dict(L, pipes=[dict(L["pipes"][0], item="오염수")])
+        self.assertIn("자연채취 품목 아님", codes(run(bad)))
+        norate = dict(L, pipes=[{k: v for k, v in L["pipes"][0].items() if k != "rate"}])
+        self.assertIn("자연채취 양", {w["code"] for w in run(norate)["warnings"]})
+        # 거점 배치에서 자연채취 자원을 외부 파이프로 들이면 경고
+        ext_l = dict(L, machines=L["machines"][1:], pipes=[{"id": "g", "item": "식양 기체", "from": "external", "rate": 6,
+                                                           "to": "external", "path": [[13, 11], [14, 11]]}])
+        self.assertIn("자연채취는 암관으로", {w["code"] for w in run(ext_l)["warnings"]})
 
 
 class TestWarehouse(unittest.TestCase):

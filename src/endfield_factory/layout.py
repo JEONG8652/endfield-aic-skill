@@ -912,7 +912,10 @@ def auto_layout(req: dict, data_dir: Path | None = None) -> tuple[dict, dict]:
             lay["base"] = base["id"]
             lay["area"] = {"w": area["w"], "h": area["h"], "blocked": area.get("blocked", [])}
             try:
-                attach_warehouse(lay, base, machines, port_row)
+                reg = regions.get(region) or {}
+                natural = {it for it, x in reg.get("extraction_ppm", {}).items() if "기체 수집기" in (x.get("machine") or "")} \
+                    | set(reg.get("unlimited", []))
+                attach_warehouse(lay, base, machines, port_row, natural)
             except LayoutError as e:
                 last_err = e
                 continue
@@ -945,8 +948,112 @@ def _bus_cover(base, machines) -> int:
     return src_w + seg_len * n
 
 
-def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int) -> None:
-    """초안의 외부 벨트를 창고 포트로 바꾸고(무릉은 라인도 깔고) 코어를 빈 자리에 놓는다."""
+def _occupied(lay: dict, machines: dict, skip=None, fronts: bool = True) -> set:
+    """설비·줄·기둥이 차지한 칸. fronts면 포트 앞 칸(줄을 꽂을 자리)도 막는다."""
+    occ = set()
+    for m in lay["machines"]:
+        p = place(m["uid"], machines[m["id"]], m)
+        occ |= p.cells
+        if fronts:
+            occ |= {tuple(port["out_cell"]) for port in p.ports}
+    for kind in ("belts", "pipes"):
+        for ln in lay.get(kind, []):
+            if ln is not skip:
+                occ |= {tuple(c) for c in ln["path"]}
+    for pole in lay.get("poles", []):
+        occ |= {(pole["x"] + i, pole["y"] + j) for i in range(2) for j in range(2)}
+    return occ
+
+
+def attach_natural(lay: dict, machines: dict, port_row: int, natural: set) -> None:
+    """자연채취 자원(기체 등)의 외부 파이프를 부지 안 암관 출구(짝 없음)로 바꾼다(재희 님 2026-12-19).
+    출구의 출력 포트 바깥 칸이 줄 위의 칸이 되도록, 받는 설비에 가장 가까운 빈 자리를 고르고 앞쪽 줄은 지운다."""
+    mid = "udpipe_unloader_1"
+    m = machines[mid]
+    W, H = lay["area"]["w"], lay["area"]["h"]
+    n = 0
+    for ln in lay.get("pipes", []):
+        if ln.get("from") != "external" or ln["item"] not in natural:
+            continue
+        occ = _occupied(lay, machines, skip=ln)
+        path = [tuple(c) for c in ln["path"]]
+        done = False
+        for k in range(len(path) - 1, -1, -1):
+            rest = set(path[k:])
+            for rot in (0, 90, 180, 270):
+                p0 = place("o", m, {"x": 0, "y": 0, "rot": rot})
+                ox, oy = p0.ports[0]["out_cell"]
+                x, y = path[k][0] - ox, path[k][1] - oy
+                p = place("o", m, {"x": x, "y": y, "rot": rot})
+                if any(not (0 <= c[0] < W and port_row <= c[1] < H) for c in p.cells) or p.cells & (occ | rest):
+                    continue
+                n += 1
+                lay["machines"].append({"uid": f"자연채취{n}", "id": mid, "x": x, "y": y, "rot": rot})
+                ln["path"] = [list(c) for c in path[k:]]
+                ln.pop("from")
+                done = True
+                break
+            if done:
+                break
+        if not done:
+            done = _natural_detour(lay, m, mid, occ, path, port_row, W, H, n + 1, ln) \
+                or _natural_detour(lay, m, mid, _occupied(lay, machines, skip=ln, fronts=False),
+                                   path, port_row, W, H, n + 1, ln)
+            n += done
+        if not done:
+            raise LayoutError(f"{ln['id']}: 자연채취 암관 출구를 놓을 빈 자리가 없습니다")
+
+
+def _natural_detour(lay, m, mid, occ, path, port_row, W, H, n, ln) -> bool:
+    """줄 위에 출구를 붙일 수 없으면, 받는 칸 가까운 빈 자리에 출구를 놓고 새 파이프 길을 찾는다(BFS)."""
+    goal = path[-1]
+    cands = []
+    for rot in (0, 90, 180, 270):
+        p0 = place("o", m, {"x": 0, "y": 0, "rot": rot})
+        ox, oy = p0.ports[0]["out_cell"]
+        for x in range(-ox - 3, W):
+            for y in range(port_row, H):
+                out = (x + ox, y + oy)
+                d = abs(out[0] - goal[0]) + abs(out[1] - goal[1])
+                if d <= 24:
+                    cands.append((d, x, y, rot))
+    cands.sort()
+    for _, x, y, rot in cands[:400]:
+        p = place("o", m, {"x": x, "y": y, "rot": rot})
+        if any(not (0 <= c[0] < W and port_row <= c[1] < H) for c in p.cells) or p.cells & occ:
+            continue
+        start = tuple(p.ports[0]["out_cell"])
+        block = (occ | p.cells) - {goal}
+        if start in block or not (0 <= start[0] < W and port_row <= start[1] < H):
+            continue
+        prev = {start: None}
+        q = [start]
+        while q and goal not in prev:
+            nq = []
+            for c in q:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nc = (c[0] + dx, c[1] + dy)
+                    if nc in prev or nc in block or not (0 <= nc[0] < W and port_row <= nc[1] < H):
+                        continue
+                    prev[nc] = c
+                    nq.append(nc)
+            q = nq
+        if goal not in prev:
+            continue
+        route = []
+        c = goal
+        while c is not None:
+            route.append(list(c))
+            c = prev[c]
+        lay["machines"].append({"uid": f"자연채취{n}", "id": mid, "x": x, "y": y, "rot": rot})
+        ln["path"] = route[::-1]
+        ln.pop("from")
+        return True
+    return False
+
+
+def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int, natural: set = frozenset()) -> None:
+    """초안의 외부 벨트를 창고 포트로 바꾸고(무릉은 라인도 깔고), 자연채취 파이프를 암관 출구로 바꾸고, 코어를 빈 자리에 놓는다."""
     ms = lay["machines"]
     xs = []
     n_in = n_out = 0
@@ -975,20 +1082,13 @@ def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int) -> No
             k += 1
         if k > wl.get("max_sections", 99) or src_w + seg_len * k > lay["area"]["w"]:
             raise LayoutError("창고 입출력 라인이 부지 폭이나 기초 장치 상한을 넘습니다")
+    if natural and base.get("region") == "무릉":
+        attach_natural(lay, machines, port_row, natural)
     # 코어(9×9): 부지 안 빈 자리(오른쪽 아래부터)
     core = base.get("core")
     if not core:
         return
-    occ = set()
-    for m in ms:
-        p = place(m["uid"], machines[m["id"]], m)
-        occ |= p.cells
-        occ |= {tuple(port["out_cell"]) for port in p.ports}
-    for kind in ("belts", "pipes"):
-        for ln in lay.get(kind, []):
-            occ |= {tuple(c) for c in ln["path"]}
-    for pole in lay.get("poles", []):
-        occ |= {(pole["x"] + i, pole["y"] + j) for i in range(2) for j in range(2)}
+    occ = _occupied(lay, machines)
     cw, ch = machines[core]["w"], machines[core]["h"]
     W, H = lay["area"]["w"], lay["area"]["h"]
     for y in range(H - ch, port_row, -1):

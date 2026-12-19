@@ -78,6 +78,14 @@ def steps(v: V.Validator) -> list[dict]:
                 body.append("원래 있는 코어(뺄 수 없음). 입력 포트로 받은 것은 창고로, 출력 포트는 창고에서 꺼냄")
             elif mid == V.STASH:
                 body.append("전력이 연결되면 받은 것을 창고로 원격 전송(창고에서 받지는 못함). 생산품 1종에 저장함 1개")
+            elif mid in V.CONDUIT_IN | V.CONDUIT_OUT:
+                link = p.spec.get("link")
+                if p in getattr(v, "natural_out", []):
+                    body.append("자연채취 출구: 채집한 자원이 바깥에서 암관으로 들어옴. 바깥 입구는 따로 놓지 않음")
+                elif link == V.NODE_LINK:
+                    body.append("정수 노드와 잇는 암관(부지 안)")
+                elif link:
+                    body.append(f"암관 link '{link}': 같은 link의 {'출구' if mid in V.CONDUIT_IN else '입구'}로 유체가 건너감")
             out.append({"k": f"m:{p.uid}", "kind": "설비", "title": f"{s['what']} {p.uid}", "body": body})
     # 어느 줄에도 안 나온 브릿지
     for c, p in bridges.items():
@@ -104,8 +112,8 @@ body{{margin:0;font-family:system-ui,sans-serif;display:flex;height:100vh;color:
 .st{{font-size:12px;color:#666}} .bad{{color:#c00}}
 svg .el{{transition:opacity .15s}}
 svg.stepping .el{{opacity:.18}} svg.stepping .el.past{{opacity:.75}} svg.stepping .el.now{{opacity:1}}
-svg .el.now rect,svg .el.now polyline{{stroke:#e00;stroke-width:3}}
-svg .el.now polyline{{stroke-width:7}}
+svg .el.now .hl{{stroke:#e00;stroke-width:3}}
+svg .el.now .ln{{stroke:#e00}}
 </style></head><body>
 <div id="map">{svg}</div>
 <div id="side"><div id="head"><h1>{title}</h1>
@@ -139,6 +147,8 @@ function go(i){{
     const g=svg.querySelector(`.el[data-k="${{CSS.escape(STEPS[cur].k)}}"]`); if(g&&g.scrollIntoView) g.scrollIntoView({{block:"nearest",inline:"nearest"}}); }}
   document.getElementById("pos").textContent=cur>=0?`${{cur+1}} / ${{STEPS.length}}`:`전체 ${{STEPS.length}}단계`;
 }}
+svg.addEventListener("click",e=>{{ const g=e.target.closest&&e.target.closest(".el"); if(!g) return;
+  const j=STEPS.findIndex(s=>s.k===g.dataset.k||(s.also||[]).includes(g.dataset.k)); if(j>=0) go(j); }});
 document.getElementById("prev").onclick=()=>go(cur-1);
 document.getElementById("next").onclick=()=>go(cur+1);
 document.getElementById("all").onclick=()=>go(-1);
