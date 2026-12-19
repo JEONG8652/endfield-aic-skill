@@ -73,19 +73,19 @@ KO = {
     "pipe_splitter": ["파이프 분류기"], "pipe_converger": ["파이프 합류기"],
     "pipe_connector": ["파이프 물류 브릿지"], "pipe_admission": ["파이프 컨트롤 포트"],
     "belt_straight_1x1": ["컨베이어 벨트"], "pipe_straight_1x1": ["파이프"],
-    # 창고·코어(재희 님 확인 2026-12-18 정식 명칭)
+    # 창고·코어
     "sp_hub_1": ["프로토콜 코어"], "sp_sub_hub_1": ["서브 코어"], "storager_1": ["프로토콜 저장함"],
     "loader_1": ["창고 입력 포트"], "unloader_1": ["창고 출력 포트"],
     "log_hongs_bus": ["창고 입출력 라인 기초 장치"], "log_hongs_bus_source": ["창고 입출력 핵심 장치"],
 }
-# 재희 님이 게임에서 확인한 설비(명세 §6). 확인 날짜.
-VERIFIED = {mid: "2026-12-18" for mid in (
+# 게임에서 확인한 설비(명세 §6).
+VERIFIED = set((
     "furnance_1", "furnance_1_liquid", "mix_pool_1", "xiranite_oven_1", "magic_spawner_1", "magic_spawner_2",
-    "magic_balancer_1", "power_diffuser_1", "sp_hub_1", "sp_sub_hub_1")}
-# IP에 없는 설비: 재희 님 확인으로 다른 설비의 크기·포트를 빌려 만든다. 전력은 원본 md 값.
+    "magic_balancer_1", "power_diffuser_1", "sp_hub_1", "sp_sub_hub_1"))
+# IP에 없는 설비: 게임 확인으로 다른 설비의 크기·포트를 빌려 만든다. 전력은 원본 md 값.
 DERIVED = [
     {"id": "water_pump_acid_2", "from": "water_pump_1", "name_ko": ["내산성 양수기 II"],
-     "note": "크기·포트는 양수기와 같음(재희 님 게임 확인 2026-12-18), 전력은 원본 md"},
+     "note": "크기·포트는 양수기와 같음, 전력은 원본 md"},
 ]
 
 # 배치에 쓰지 않는 IP 항목(치트, 농지, 울타리, 시험용, 범위 표시용 가상 설비 등)
@@ -163,7 +163,7 @@ def convert(raw: dict) -> list[dict]:
             "ports": ports,
             "ranges": ranges,
             "region_tags": [t for t in tags if t in ("武陵", "OuterRingAllowed", "InnerRingNotAllowed")],
-            "verified": {"in_game": eid in VERIFIED, "date": VERIFIED.get(eid)},
+            "verified": {"in_game": eid in VERIFIED},
         })
     return out
 
@@ -174,7 +174,7 @@ def add_derived(machines: list[dict]) -> None:
     for d in DERIVED:
         base = json.loads(json.dumps(by_id[d["from"]]))
         base.update(id=d["id"], name_ko=d["name_ko"], name_en=None, name_zh=None, variant_of=None, variant=None,
-                    derived_from=d["from"], note=d["note"], verified={"in_game": True, "date": "2026-12-18"})
+                    derived_from=d["from"], note=d["note"], verified={"in_game": True})
         p = sorted(pw.get(d["name_ko"][0], set()))
         if p:
             base["power"] = p[0]
@@ -226,7 +226,7 @@ def report(machines: list[dict], commit: str | None) -> str:
             ps = "<br>".join(f"{p['dir'][:2] == 'in' and '입' or '출'} {p['pos']} {p['face']} {p['lane']}" for p in m["ports"])
             rng = "<br>".join(f"{r['kind']} x={r['rects'][0]['x']} y={r['rects'][0]['y']} "
                               f"{r['rects'][0]['w']}×{r['rects'][0]['h']}" for r in m["ranges"]) or "-"
-            ok = m["verified"]["date"] if m["verified"]["in_game"] else "미확인"
+            ok = "확인" if m["verified"]["in_game"] else "미확인"
             L.append(f"| {ko} (`{m['id']}`) | {m['w']}×{m['h']} | {ps or '-'} | {rng} | {ok} |")
     return "\n".join(L) + "\n"
 

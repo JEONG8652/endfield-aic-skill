@@ -70,7 +70,7 @@ class TestRules(unittest.TestCase):
         self.assertIn("처리량 초과", codes(res))
 
     def test_belt_and_pipe_may_overlap(self):
-        # 재희 님 확인(2026-12-18): 벨트와 파이프는 같은 칸에 겹칠 수 있음. 파이프 분류기·합류기는 다리가 있어 안 됨
+        # 게임 확인: 벨트와 파이프는 같은 칸에 겹칠 수 있음. 파이프 분류기·합류기는 다리가 있어 안 됨
         L = self.base("무릉")
         L["belts"] = [{"id": "b", "item": "페리움 광석", "from": "external", "to": "external", "rate": 1,
                        "path": [[x, 5] for x in range(0, 10)]}]
@@ -82,7 +82,7 @@ class TestRules(unittest.TestCase):
         self.assertIn("겹침", codes(run(L)))
 
     def test_pipe_over_any_belt_cell(self):
-        # 재희 님 확인(2026-12-18): 파이프는 벨트 칸 전부(분배기·합류기·브릿지·컨트롤 포트) 위로 지날 수 있음
+        # 게임 확인: 파이프는 벨트 칸 전부(분배기·합류기·브릿지·컨트롤 포트) 위로 지날 수 있음
         L = self.base("무릉")
         pipe = [{"id": "p", "item": "청정수", "from": "external", "to": "external", "rate": 1,
                  "path": [[5, y] for y in range(0, 10)]}]
@@ -102,7 +102,7 @@ class TestRules(unittest.TestCase):
         cs = codes(run(L))
         self.assertNotIn("브릿지 종류", cs)
         self.assertNotIn("교차", cs)
-        # 반대(벨트가 파이프 브릿지 칸을 지남)는 안 됨(재희 님 확인 2026-12-18)
+        # 반대(벨트가 파이프 브릿지 칸을 지남)는 안 됨
         L["machines"] = [{"uid": "B", "id": "pipe_connector", "x": 5, "y": 5}]
         L["belts"] = [L["belts"][0]]
         L["pipes"] = [{"id": "p", "item": "청정수", "from": "external", "to": "external", "rate": 1,
@@ -150,7 +150,7 @@ class TestRules(unittest.TestCase):
         self.assertIn("환경 밖", c)
 
     def test_zone_waste(self):
-        """명회로 영역 낭비(재희 님 2026-12-19 칸 단위): 변환 대상 벨트가 지나지 않는 칸 × 2."""
+        """명회로 영역 낭비: 변환 대상 벨트가 지나지 않는 칸 × 2."""
         L = self.base("무릉")
         L["machines"] = [spawner("A", 10, 0, 180, "ming")]          # 영역 (1, 0, 5, 5)
         res = run(L)
@@ -183,7 +183,7 @@ class TestRules(unittest.TestCase):
         self.assertIn("대수 상한", codes(run(L)))
 
 class TestPurifierNode(unittest.TestCase):
-    """정수 노드: 무릉성 바깥 고정 시설(재희 님 확인 2026-12-18). 부지에 놓지 않고 암관 입구/출구 link 로 잇는다."""
+    """정수 노드: 무릉성 바깥 고정 시설. 부지에 놓지 않고 암관 입구/출구 link 로 잇는다."""
 
     def lay(self, rate=300):
         return {"region": "무릉", "base": "무릉성",
@@ -196,7 +196,7 @@ class TestPurifierNode(unittest.TestCase):
                 "poles": []}
 
     def test_node_conduit_inside(self):
-        """정수 노드 암관은 부지 안에만(재희 님 2026-12-19). 다른 암관은 테두리면 점수 50."""
+        """정수 노드 암관은 부지 안에만. 다른 암관은 테두리면 점수 50."""
         L = self.lay(120)
         L["machines"][1] = dict(L["machines"][1], y=-5)
         L["pipes"][0] = dict(L["pipes"][0], path=[[8, -4], [9, -4]])
@@ -226,7 +226,7 @@ class TestPurifierNode(unittest.TestCase):
         L = self.lay()
         L["base"] = "수돈"
         self.assertIn("정수 노드 거점", codes(run(L)))   # 무릉성 전용
-        # 재희 님 구성: 다중 암관 입구 1(포트 2) + 암관 입구 1 + 암관 출구 1 → 입력 3·출력 1 상한 안
+        # 게임 구성: 다중 암관 입구 1(포트 2) + 암관 입구 1 + 암관 출구 1 → 입력 3·출력 1 상한 안
         L = self.lay()
         L["machines"].append({"uid": "I2", "id": "udpipe_loader_2", "x": 10, "y": 20, "link": "정수 노드"})
         self.assertNotIn("정수 노드 포트", codes(run(L)))
@@ -255,7 +255,7 @@ class TestPurifierNode(unittest.TestCase):
         self.assertEqual(res["report"]["power"]["ring_unchecked"], ["A"])
         L = dict(base, machines=[{"uid": "A", "id": "liquid_cleaner_1", "x": 2, "y": 30}])
         self.assertIn("전력 미연결", codes(run(L)))
-        # 양수기·산성 양수기·기체 수집기는 부지 안 금지(IP InnerRingNotAllowed, 재희 님 2026-12-19)
+        # 양수기·산성 양수기·기체 수집기는 부지 안 금지(IP InnerRingNotAllowed)
         for mid in ("water_pump_1", "water_pump_acid_2", "gas_pump_1"):
             for y in (30, -1):
                 L = dict(base, machines=[{"uid": "A", "id": mid, "x": 2, "y": y}])
@@ -294,7 +294,7 @@ class TestPurifierNode(unittest.TestCase):
         self.assertIn("암관 짝 없음", codes(run(bad)))
         nolink = dict(L, machines=[{**L["machines"][0], "link": None}, L["machines"][1]])
         self.assertIn("암관 짝 없음", codes(run(nolink)))
-        # 테두리 암관도 가능하지만 설비당 점수 50(재희 님 2026-12-19)
+        # 테두리 암관도 가능하지만 설비당 점수 50
         ring = dict(L, machines=[{**L["machines"][0], "y": -5}] + L["machines"][1:],
                     pipes=[dict(L["pipes"][0], path=[[8, -4], [9, -4]])] + L["pipes"][1:])
         res = run(ring)
@@ -329,7 +329,7 @@ class TestPurifierNode(unittest.TestCase):
         self.assertIn("자연채취는 암관으로", {w["code"] for w in run(ext_l)["warnings"]})
 
     def test_natural_excess(self):
-        """자연채취 출구는 최소로(재희 님 2026-12-19). 기체 필요 출구 = ceil(합계/120), 거점 채취 지점 수(data/bases.json
+        """자연채취 출구는 최소로. 기체 필요 출구 = ceil(합계/120), 거점 채취 지점 수(data/bases.json
         natural_gas, 옛댐 식양 기체 고농도 5 · 저농도 5 = 150 PPM)를 넘으면 오류. 넘는 출구는 경고 + 출구당 50점.
         액체는 ceil(합계/120)과 ceil(받는 설비/4)."""
         def lay(rates, item="식양 기체", base="옛댐"):
@@ -348,7 +348,7 @@ class TestPurifierNode(unittest.TestCase):
         self.assertIn("자연채취 출구 과다", {w["code"] for w in res["warnings"]})
         self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 1)
         self.assertIn("natural_excess", res["report"]["score"]["points"])
-        res = run(lay([100, 50]))               # 150 PPM → 출구 2개(지점은 재희 님이 합침)
+        res = run(lay([100, 50]))               # 150 PPM → 출구 2개
         self.assertTrue(res["ok"], res["errors"])
         self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
         self.assertIn("거점 채취 상한", codes(run(lay([100, 60]))))     # 160 > 150
@@ -363,7 +363,7 @@ class TestPurifierNode(unittest.TestCase):
         self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 1)
 
     def test_belt_rules(self):
-        """벨트는 부지 밖(테두리 포함) 금지, 파이프 컨트롤 포트 밑은 지날 수 있음(재희 님 2026-12-19)."""
+        """벨트는 부지 밖(테두리 포함) 금지, 파이프 컨트롤 포트 밑은 지날 수 있음."""
         L = {"region": "무릉", "base": "무릉성", "pipes": [], "poles": [],
              "machines": [{"uid": "코어", "id": "sp_hub_1", "x": 60, "y": 60},
                           {"uid": "P", "id": "pipe_admission", "x": 10, "y": 10, "rate": 6}],
@@ -388,7 +388,7 @@ class TestPurifierNode(unittest.TestCase):
 
 
 class TestWarehouse(unittest.TestCase):
-    """창고·코어(재희 님 2026-12-18): 코어는 뺄 수 없음, 최종 생산품은 창고로, 창고 포트는 라인에 붙임, 프로토콜 저장함."""
+    """창고·코어: 코어는 뺄 수 없음, 최종 생산품은 창고로, 창고 포트는 라인에 붙임, 프로토콜 저장함."""
 
     def lay(self):
         return {"region": "4번 협곡", "base": "valley4_refugee_shelter", "targets": {"페리움 조각": 30},

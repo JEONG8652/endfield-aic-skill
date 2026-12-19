@@ -467,13 +467,13 @@ class Router:
     def is_blocked(self, c, plan):
         if plan.lane == "belt" and self.belt_box and not (self.belt_box[0] <= c[0] < self.belt_box[2]
                                                          and self.belt_box[1] <= c[1] < self.belt_box[3]):
-            return True     # 벨트는 거점 부지 밖(테두리)으로 못 나간다(재희 님 2026-12-19)
+            return True     # 벨트는 거점 부지 밖(테두리)으로 못 나간다
         return c in self.blocked and not ((plan.lane == "pipe" and c in self.pipe_over)
                                           or (plan.lane == "belt" and c in self.belt_under))
 
     def other_bridge(self, c, lane):
         """칸 c 가 지나갈 수 없는 다른 종류의 브릿지 칸인가. 파이프는 벨트 칸 어디든 지날 수 있고(브릿지 포함),
-        벨트는 파이프 브릿지 칸을 지날 수 없다(재희 님 확인 2026-12-18)."""
+        벨트는 파이프 브릿지 칸을 지날 수 없다."""
         return lane == "belt" and len(self.others(c, lane)) >= 2
 
     def free_for(self, c, plan):
@@ -787,7 +787,7 @@ def layout_unit(insts, plans, machines, recipes, region, gx, gy, area=None, n_ca
     time_cap 은 비정상적으로 오래 걸릴 때만 끊는 안전장치."""
     if n_candidates is None:
         n_candidates = max(6, min(40, 600 // max(1, len(plans))))
-    # 거점: 창고 포트와 설비 사이에 3칸(창고 출력 줄 직선 칸에 아이템 컨트롤 포트를 끼울 자리, 재희 님 2026-12-19)
+    # 거점: 창고 포트와 설비 사이에 3칸(창고 출력 줄 직선 칸에 아이템 컨트롤 포트를 끼울 자리)
     top = 2 if port_row is None else port_row + 4
     blocked = set()
     for b in (area or {}).get("blocked", []):
@@ -981,7 +981,7 @@ NAT_OUT, NAT_SPLIT, NAT_ADM = "udpipe_unloader_1", "pipe_splitter", "pipe_admiss
 
 def attach_natural(lay: dict, machines: dict, port_row: int, natural: set, gas: set = frozenset(),
                    veins: dict | None = None) -> None:
-    """자연채취 자원의 외부 파이프를 부지 안 암관 출구(짝 없음)로 바꾼다(재희 님 2026-12-19).
+    """자연채취 자원의 외부 파이프를 부지 안 암관 출구(짝 없음)로 바꾼다.
     출구는 최소로: 같은 품목 파이프를 120 PPM 안으로 묶고(액체는 설비 4대까지) 묶음마다 출구 1개.
     묶음은 출구 → 분류기 사슬 → 컨트롤 포트(통과 속도 = 그 설비 몫) → 설비로 나눈다(마지막 설비는 나머지 전부).
     분류기는 막힌 줄의 남는 몫을 나머지 줄로 보내므로(검증기의 물 채우기) 각 설비가 정확히 제 몫을 받는다.
@@ -1021,7 +1021,7 @@ def attach_natural(lay: dict, machines: dict, port_row: int, natural: set, gas: 
                 b["cap"] = min(sup, PIPE_PPM) if sup is not None else PIPE_PPM
         bins = [b for b in bins if b["lines"]]
         for b in bins:
-            # 파이프는 최대 유량으로 흘리려 하므로(재희 님 2026-12-19) 묶음 최대보다 적게 쓰면 마지막 갈래도 컨트롤 포트로 막는다
+            # 파이프는 최대 유량으로 흘리려 하므로 묶음 최대보다 적게 쓰면 마지막 갈래도 컨트롤 포트로 막는다
             b["limit"] = b["ppm"] < b.get("cap", PIPE_PPM) - 1e-9
             ok = (len(b["lines"]) > 1 or b["limit"]) and all(isinstance(dst.get(ln["id"]), tuple) for ln in b["lines"])
             if ok:
@@ -1112,7 +1112,7 @@ def build_split(lay, machines, src, item, ends, port_row, names, Hp, total=None,
     """src 포트('uid:k')에서 ends 로 나눈다: src → (분류기 → 컨트롤 포트 → 설비) × (k-1) → 마지막 설비.
     ends: [{"id": 줄 id, "end": "uid:k", "cell": 부품을 놓을 기준 칸, "rate": 몫 PPM 또는 None(나머지)}], 나머지는 맨 뒤.
     limit_last 면 마지막 갈래도 컨트롤 포트로 막는다(보내는 쪽이 최대보다 적게 흘릴 때).
-    컨트롤 포트는 먼저 분류기 → 설비 줄을 깔고 그 줄의 받는 쪽 끝 가까운 직선 칸에 끼운다(재희 님 2026-12-19: 줄 중간 어디든,
+    컨트롤 포트는 먼저 분류기 → 설비 줄을 깔고 그 줄의 받는 쪽 끝 가까운 직선 칸에 끼운다(줄 중간 어디든,
     앞뒤 끝이면 보기 좋음). 끼울 칸이 없으면 컨트롤 포트를 따로 놓고 잇는다.
     부품은 가까운 자리 후보를 차례로 놓아 보고 실제로 줄이 (영역 안으로) 이어지는 첫 자리를 쓴다(앞 부품은 되짚지 않음)."""
     split_id, adm_id = SPLIT_KIT[lane]
@@ -1313,7 +1313,7 @@ def _natural_detour(lay, m, mid, occ, path, port_row, W, H, n, ln) -> bool:
 
 
 def insert_admission(lay: dict, machines: dict, ln: dict, rate: float, mid: str, uid: str, near: str = "end") -> None:
-    """줄 ln 의 직선 칸 하나에 컨트롤 포트(mid)를 끼우고 줄을 앞뒤 둘로 나눈다(재희 님 2026-12-19: 컨트롤 포트는 줄 중간
+    """줄 ln 의 직선 칸 하나에 컨트롤 포트(mid)를 끼우고 줄을 앞뒤 둘로 나눈다(컨트롤 포트는 줄 중간
     직선 구간 어디든, 앞뒤 끝이면 보기 좋음). 받는 쪽 끝에 가까운 칸부터 본다. 둘째 줄 id 는 '<id>~'."""
     path = [tuple(c) for c in ln["path"]]
     m = machines[mid]
@@ -1382,7 +1382,7 @@ def attach_warehouse(lay: dict, base: dict, machines: dict, port_row: int, natur
             raise LayoutError("창고 입출력 라인이 부지 폭이나 기초 장치 상한을 넘습니다")
     if natural and base.get("region") == "무릉":
         attach_natural(lay, machines, port_row, natural, gas, base.get("natural_gas"))
-    # 창고 출력 포트는 벨트 최대(30)로 흘리려 하므로 적게 꺼내는 줄은 아이템 컨트롤 포트로 막는다(재희 님 2026-12-19 "창고도 필수로")
+    # 창고 출력 포트는 벨트 최대(30)로 흘리려 하므로 적게 꺼내는 줄은 아이템 컨트롤 포트로 막는다
     for k, ln in enumerate(wh_out_lines):
         r = float(ln.get("rate", BELT_PPM))
         if r < BELT_PPM - 1e-9:

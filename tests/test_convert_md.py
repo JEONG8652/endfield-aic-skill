@@ -49,7 +49,7 @@ class TestConvert(unittest.TestCase):
                          [("맑은 기체 휘동", 0.5), ("탁한 기체 휘동", 0.5)])
 
     def test_confirmed_values_2026_12_18(self):
-        """재희 님 확인 반영분: 확장 반응기 전력 100, IP 수치 3건, 추가 레시피."""
+        """게임 확인 반영분: 확장 반응기 전력 100, IP 수치 3건, 추가 레시피."""
         records, *_ = run()
         by = {r["id"]: r for r in records}
         self.assertTrue(all(r["power"] == 100.0 for r in records if r["machine"] == "확장 반응기"))

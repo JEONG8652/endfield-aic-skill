@@ -3,7 +3,7 @@
 검증기(validate.py)의 결과를 그대로 쓴다. 검증을 통과하지 못한 배치도 그릴 수는 있지만
 SVG 제목과 좌표표 맨 위에 '검증 실패'를 표시한다.
 
-그림(2026-12-19 개편, 재희 님 요청 "더 예쁘고 가독성 좋게"):
+그림:
 - 설비: 분류(기초 생산·고급 제조·자원·전력·창고·물류)별 색 상자, uid와 이름. 1칸 물류 설비는 글자 기호.
 - 포트: 설비 가장자리의 삼각형. 입력(초록)은 안쪽, 출력(빨강)은 바깥을 가리킨다. 파이프 포트는 파란 테두리.
   연결되지 않은 포트는 흐리게.
@@ -332,7 +332,7 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
         tag = ""
         if mid in V.CONDUIT_IN | V.CONDUIT_OUT:
             if id(p) in natural:
-                # 칸이 좁아 둘째 줄에 "자연채취 품목", 셋째 줄에 나와야 하는 PPM(재희 님 2026-12-19)
+                # 칸이 좁아 둘째 줄에 "자연채취 품목", 셋째 줄에 나와야 하는 PPM
                 flow = getattr(v, "flow", {})
                 outs = v.by_src.get(p.uid, [])
                 if outs:
@@ -449,7 +449,7 @@ def svg(v: V.Validator, res: dict, title: str = "") -> str:
 
 
 def natural_ppm(v: V.Validator, p) -> str:
-    """자연채취 출구에서 나와야 하는 양(재희 님 2026-12-19 "몇 ppm이 나와야 하는지 기재"): 품목별 나가는 줄 유량 합."""
+    """자연채취 출구에서 나와야 하는 양: 품목별 나가는 줄 유량 합."""
     flow = getattr(v, "flow", {})
     by: dict = {}
     for ln in v.by_src.get(p.uid, []):

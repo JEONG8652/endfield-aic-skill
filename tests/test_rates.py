@@ -83,20 +83,20 @@ class TestSolve(unittest.TestCase):
         self.assertGreaterEqual(res["power_generated"] + 1e-6, res["power"])
 
     def test_liquid_sikyang_not_extracted(self):
-        # 자연 채취 가능한 액체는 청정수·산성 침적물뿐(재희 님 확인, 2026-12-18)
+        # 자연 채취 가능한 액체는 청정수·산성 침적물뿐
         sup = R.raw_supply(RECIPES, REGIONS, "무릉")
         liquids = {k for k in sup if D.phase(k) == "liquid"}
         self.assertEqual(liquids, {"청정수", "산성 침적물"})
 
     def test_regression_muleung_max(self):
-        # 명세 §3-7 무릉 최대 활용안. 기본 조건(재희 님 확인): 전력 자급, 분화 명회로.
+        # 명세 §3-7 무릉 최대 활용안. 기본 조건: 전력 자급, 분화 명회로.
         # 무재고전송: 고운 오리지늄 가루 1500/시간 = 25 PPM 외부 공급.
         tgt = {"작동 부품": 20, "중식양": 89.4, "고급 야침 주사약": 5}
         mx = {"고용량 무릉 배터리": 1, "중식양": 0.1, "작동 부품": 0.1}
         sup = {"고운 오리지늄 가루": 25.0}
         res = solve(tgt, mx, supply_extra=sup)
         self.assertEqual(res["status"], "optimal")
-        # 정확한 값보다 합리성 검사(16.2 는 예전 이론치일 뿐, 재희 님 확인).
+        # 정확한 값보다 합리성 검사(16.2 는 예전 이론치일 뿐).
         # 생산 상한 = (오리지늄 광물 600/2 + 25)/20 = 16.25. 일부는 전력용으로 태우므로 순 산출은 그보다 작다
         # (현재 값: 생산 16.25, 순 15.28).
         made = sum(s["outputs"].get("고용량 무릉 배터리", 0) for s in res["stages"])

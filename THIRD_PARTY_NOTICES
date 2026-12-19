@@ -42,7 +42,7 @@ SOFTWARE.
    쓰인 곳 / used for:
      - tools/crosscheck_calc.py: 레시피 대조(보고서만, 데이터 복사 없음)
        (recipe cross-check, report only)
-     - source/endfieldrecipies.md 의 추가 레시피 33개는 이 대조로 찾아 재희 님이 확인한 뒤 원본 문서에 적은 것
+     - source/endfieldrecipies.md 의 추가 레시피 33개는 이 대조로 찾아 게임에서 확인한 뒤 원본 문서에 적은 것
        (33 recipes added to the source document after cross-check and manual confirmation)
 
 MIT License

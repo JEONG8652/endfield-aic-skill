@@ -109,7 +109,7 @@ class LayoutTest(unittest.TestCase):
             self.assertEqual(res["report"]["score"]["parts"]["natural_excess"], 0)
 
     def test_base_natural_minimal(self):
-        """자연채취 출구 최소(재희 님 2026-12-19): 기체 설비 여럿도 출구 ceil(합계/120)개 → 분류기·컨트롤 포트로 나눠 각자 제 몫.
+        """자연채취 출구 최소: 기체 설비 여럿도 출구 ceil(합계/120)개 → 분류기·컨트롤 포트로 나눠 각자 제 몫.
         옛댐 식양 기체는 고농도 5 · 저농도 5 = 150 PPM."""
         for n, outs_want in ((2, 1), (3, 1)):     # 72, 108 PPM → 출구 1개
             r = {"region": "무릉", "base": "옛댐", "name": f"gas{n}",
@@ -133,7 +133,7 @@ class LayoutTest(unittest.TestCase):
             L.auto_layout({"region": "무릉", "base": "무릉성", "machines": [{"recipe": "고체-기체 전환기:식양 기체>식양", "count": 1}]})
 
     def test_warehouse_out_admission(self):
-        """창고 출력 포트는 벨트 최대(30)로 흘리려 하므로 적게 꺼내는 줄에 아이템 컨트롤 포트(재희 님 2026-12-19 "창고도 필수로")."""
+        """창고 출력 포트는 벨트 최대(30)로 흘리려 하므로 적게 꺼내는 줄에 아이템 컨트롤 포트."""
         r = {"region": "무릉", "base": "무릉성", "name": "t",
              "machines": [{"recipe": "분쇄기:야침>야침 가루", "count": 1, "util": 0.4}]}
         lay, _ = L.auto_layout(r)
